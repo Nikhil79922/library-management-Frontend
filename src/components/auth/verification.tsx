@@ -1,0 +1,242 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { Check } from "lucide-react";
+import { authApi } from "@/lib/api/endpoints";
+import { ApiError, errorMessage } from "@/lib/api/client";
+import type { AuthResponse, RegistrationResponse } from "@/lib/api/types";
+import { cn, maskEmail } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { FormError } from "@/components/ui/field";
+import { OtpInput } from "@/components/ui/otp-input";
+import { useCooldown } from "./auth-bits";
+
+/**
+ * Steps really are a sequence here, so they are numbered. When a step changes the form around it
+ * changes height and the centred column shifts; `layout="position"` lets the indicator glide to its
+ * new place (a transform) instead of jumping.
+ */
+export function StepIndicator({ steps, current }: { steps: string[]; current: number }) {
+  return (
+    <motion.ol
+      layout="position"
+      transition={{ layout: { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] } }}
+      className="mb-9 flex items-center gap-2"
+      aria-label="Registration progress"
+    >
+      {steps.map((label, i) => {
+        const done = i < current;
+        const active = i === current;
+        return (
+          <li key={label} className="flex flex-1 items-center gap-2" aria-current={active ? "step" : undefined}>
+            <span
+              className={cn(
+                "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tnum transition-colors duration-300",
+                done && "border-green bg-green text-on-green",
+                active && "border-green text-green",
+                !done && !active && "border-rule-strong text-muted",
+              )}
+            >
+              {done ? <Check className="size-3.5 animate-check-in" strokeWidth={3} /> : i + 1}
+            </span>
+            <span className={cn("hidden text-xs sm:inline", active ? "font-medium text-ink" : "text-muted")}>{label}</span>
+            {i < steps.length - 1 && (
+              // The connector fills from the left as a step completes (scale, not width, so no layout work).
+              <span className="relative h-px flex-1 overflow-hidden bg-rule">
+                <span
+                  className={cn(
+                    "absolute inset-0 origin-left bg-green transition-[scale] duration-500 ease-settle",
+                    done ? "scale-x-100" : "scale-x-0",
+                  )}
+                />
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </motion.ol>
+  );
+}
+
+/**
+ * Steps move forward to the left. The outgoing step leaves quickly so that, under
+ * `AnimatePresence mode="wait"`, the next one is on screen in about a third of a second.
+ */
+export function StepMotion({ stepKey, children }: { stepKey: string | number; children: React.ReactNode }) {
+  return (
+    <motion.div
+      key={stepKey}
+      initial={{ opacity: 0, x: 16 }}
+      animate={{ opacity: 1, x: 0, transition: { duration: 0.24, ease: [0.2, 0.8, 0.2, 1] } }}
+      exit={{ opacity: 0, x: -12, transition: { duration: 0.12, ease: [0.4, 0, 1, 1] } }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/* ---------------- Email verification ---------------- */
+
+export function EmailVerifyStep({
+  email,
+  onVerified,
+  onAlreadyVerified,
+}: {
+  email: string;
+  onVerified: (r: RegistrationResponse) => void;
+  onAlreadyVerified: () => void;
+}) {
+  const [otp, setOtp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const verifying = useRef(false);
+
+  const verify = async (code = otp) => {
+    if (verifying.current) return; // auto-submit + Enter must not burn two of the three attempts
+    if (!/^\d{6}$/.test(code)) return setError("Enter the 6-digit code.");
+    verifying.current = true;
+    setError(null);
+    setBusy(true);
+    try {
+      onVerified(await authApi.verifyEmailOtp(email, code));
+    } catch (err) {
+      verifying.current = false;
+      const msg = errorMessage(err);
+      if (err instanceof ApiError && /already verified/i.test(msg)) return onAlreadyVerified();
+      setError(msg);
+      setOtp("");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      noValidate
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void verify();
+      }}
+    >
+      <div>
+        <h2 className="font-display text-2xl text-ink">Check your email</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted">
+          We sent a 6-digit code to <span className="font-medium text-ink">{maskEmail(email)}</span>. It expires after 5
+          minutes, and you have 3 tries.
+        </p>
+      </div>
+      <FormError message={error} />
+      <OtpInput value={otp} onChange={setOtp} onComplete={(c) => verify(c)} autoFocus invalid={!!error} disabled={busy} />
+      <Button type="submit" size="lg" className="w-full" loading={busy}>
+        Verify email
+      </Button>
+      <p className="text-xs leading-relaxed text-muted">
+        Code expired or used up? The library service can&rsquo;t send a new email code yet. Ask a library administrator
+        to confirm your email, then come back here to verify your phone.
+      </p>
+    </form>
+  );
+}
+
+/* ---------------- Phone verification ---------------- */
+
+export function PhoneVerifyStep({
+  email,
+  phoneLabel,
+  autoSend,
+  onVerified,
+}: {
+  email: string;
+  phoneLabel?: string;
+  /** Request a code on mount (registration). The Google flow already generated one. */
+  autoSend: boolean;
+  onVerified: (auth: AuthResponse) => void;
+}) {
+  const cooldown = useCooldown(30);
+  const [otp, setOtp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(!autoSend);
+  const [error, setError] = useState<string | null>(null);
+  const autoSent = useRef(false);
+
+  const send = async () => {
+    setError(null);
+    setSending(true);
+    try {
+      await authApi.sendPhoneOtp(email);
+      setSent(true);
+      setOtp("");
+      cooldown.start();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  useEffect(() => {
+    if (autoSend && !autoSent.current) {
+      autoSent.current = true;
+      void send();
+    } else if (!autoSend) {
+      cooldown.start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const verifying = useRef(false);
+
+  const verify = async (code = otp) => {
+    if (verifying.current) return;
+    if (!/^\d{6}$/.test(code)) return setError("Enter the 6-digit code.");
+    verifying.current = true;
+    setError(null);
+    setBusy(true);
+    try {
+      onVerified(await authApi.verifyPhoneOtp(email, code));
+    } catch (err) {
+      verifying.current = false;
+      setError(errorMessage(err));
+      setOtp("");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form
+      noValidate
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void verify();
+      }}
+    >
+      <div>
+        <h2 className="font-display text-2xl text-ink">Confirm your phone</h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-muted">
+          {sending && !sent
+            ? "Sending a code…"
+            : <>Enter the 6-digit code we sent{phoneLabel ? <> to <span className="font-medium text-ink">{phoneLabel}</span></> : " to your phone"}. It expires after 5 minutes.</>}
+        </p>
+      </div>
+      <FormError message={error} />
+      <OtpInput value={otp} onChange={setOtp} onComplete={(c) => verify(c)} autoFocus invalid={!!error} disabled={busy || !sent} />
+      <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!sent}>
+        Verify and finish
+      </Button>
+      <div className="text-right text-sm">
+        <button
+          type="button"
+          onClick={send}
+          disabled={cooldown.left > 0 || sending || busy}
+          className="font-medium text-green underline-offset-4 hover:underline disabled:text-muted disabled:no-underline tnum"
+        >
+          {sending ? "Sending…" : cooldown.left > 0 ? `Send again in ${cooldown.left}s` : "Send a new code"}
+        </button>
+      </div>
+    </form>
+  );
+}

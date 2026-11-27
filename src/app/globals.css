@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Design tokens: "reading room".
+  Cool grey-green paper, bottle-green ink, brass for small accents only.
+*/
+:root {
+  --paper: #f2f4f1;
+  --surface: #fbfcfa;
+  --surface-sunk: #e8ece7;
+  --ink: #16231e;
+  --ink-soft: #35443d;
+  --muted: #5c6a64;
+  --rule: #d3dbd6;
+  --rule-strong: #b7c3bc;
+  --green: #1f4d3a;
+  --green-hover: #183d2e;
+  --green-soft: #dfe9e2;
+  --on-green: #f2f6f3;
+  --brass: #a87b2f;
+  --brass-soft: #f1e7d2;
+  --danger: #a3302a;
+  --danger-soft: #f7e3e1;
+  --focus: #2f7a5a;
+  --shadow-book: 0 1px 0 rgba(22, 35, 30, 0.06), 0 10px 24px -12px rgba(22, 35, 30, 0.35);
+  --shadow-pop: 0 18px 50px -20px rgba(22, 35, 30, 0.45);
+  color-scheme: light;
+}
+
+.dark {
+  --paper: #0f1714;
+  --surface: #15201b;
+  --surface-sunk: #0b120f;
+  --ink: #e4ebe7;
+  --ink-soft: #c3cec8;
+  --muted: #8d9b95;
+  --rule: #26332d;
+  --rule-strong: #34443c;
+  --green: #86c6a5;
+  --green-hover: #a2d6bb;
+  --green-soft: #1c3329;
+  --on-green: #0d1a14;
+  --brass: #d4ab62;
+  --brass-soft: #2e2618;
+  --danger: #ef8a80;
+  --danger-soft: #3a1b18;
+  --focus: #86c6a5;
+  --shadow-book: 0 1px 0 rgba(0, 0, 0, 0.3), 0 12px 28px -12px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 18px 50px -20px rgba(0, 0, 0, 0.8);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunk: var(--surface-sunk);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-green: var(--green);
+  --color-green-hover: var(--green-hover);
+  --color-green-soft: var(--green-soft);
+  --color-on-green: var(--on-green);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
+
+  --font-sans: var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+
+  --shadow-book: var(--shadow-book);
+  --shadow-pop: var(--shadow-pop);
+
+  /* Modular scale (1.25, major third) anchored at 16px. */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --text-2xl: 1.953rem;
+  --text-3xl: 2.441rem;
+  --text-4xl: 3.052rem;
+  --text-5xl: 3.815rem;
+  --text-6xl: 4.768rem;
+
+  /*
+    Motion tokens. Only opacity and transforms are animated, so everything stays on the compositor.
+    Entrances settle (fast start, soft landing); exits are shorter and accelerate away, so closing
+    never feels slower than opening. Exits use `both` so the last frame holds until Radix unmounts.
+  */
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-fade-out: fade-out 120ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-overlay-in: fade-in 200ms ease-out;
+  --animate-overlay-out: fade-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-dialog-in: dialog-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-dialog-out: dialog-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-sheet-in: sheet-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out: sheet-out 200ms cubic-bezier(0.4, 0, 1, 1) both;
+  /* Menus scale from their trigger: pair with origin-(--radix-dropdown-menu-content-transform-origin). */
+  --animate-menu-in: menu-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-menu-out: fade-out 100ms cubic-bezier(0.4, 0, 1, 1) both;
+  /* Waits before showing, so fast loads never flash a loading state. */
+  --animate-delayed-in: fade-in 200ms ease-out 300ms both;
+  --animate-check-in: check-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Dialogs are centred with margins, not translate(-50%), so these transforms stand alone. */
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dialog-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.985); }
+}
+@keyframes sheet-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes sheet-out {
+  from { transform: none; }
+  to { transform: translateX(-100%); }
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes check-in {
+  from { opacity: 0; transform: scale(0.4) rotate(-12deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes skeleton-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+/*
+  The landing shelf: the one orchestrated moment. Pure CSS so it starts with the first paint,
+  before hydration, and runs on the compositor. The easing is a sampled spring
+  (stiffness 210, damping 22, mass 0.9).
+*/
+@keyframes shelf-drop {
+  from { opacity: 0; translate: 0 60px; }
+}
+@keyframes shelf-lean {
+  from { rotate: 0deg; }
+}
+@keyframes shelf-plank {
+  from { scale: 0 1; }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--green) 25%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type="number"] {
+    -moz-appearance: textfield;
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
+    letter-spacing: -0.012em;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  /*
+    Skeletons hold back for 150ms and then fade in, so a fast response goes straight from
+    nothing to content instead of flashing a placeholder for a frame or two.
+    The shimmer is a highlight band on ::after that moves with transform, so it runs on the
+    compositor instead of repainting every placeholder on every frame.
+  */
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--surface-sunk);
+    animation: skeleton-in 240ms ease-out 150ms both;
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, color-mix(in oklab, var(--surface) 45%, transparent) 50%, transparent 100%);
+    transform: translateX(-100%);
+    animation: var(--animate-shimmer);
+  }
+
+  .shelf-book {
+    transform-origin: bottom left;
+    animation: shelf-drop 530ms both;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation-timing-function: linear(0, 0.0358 3.6%, 0.1224 7.1%, 0.2353 10.7%, 0.3572 14.3%, 0.4766 17.9%, 0.5866 21.4%, 0.6833 25%, 0.7653 28.6%, 0.8325 32.1%, 0.8859 35.7%, 0.9271 39.3%, 0.9579 42.9%, 0.9801 46.4%, 0.9954 50%, 1.0053 53.6%, 1.0112 57.1%, 1.0142 60.7%, 1.0151 64.3%, 1.0147 67.9%, 1.0135 71.4%, 1.0118 75%, 1.0099 78.6%, 1.0081 82.1%, 1.0064 85.7%, 1.0049 89.3%, 1.0037 92.9%, 1.0026 96.4%, 1);
+    animation-delay: calc(150ms + var(--shelf-i, 0) * 55ms);
+  }
+  /* The leaning book lands upright, then tips against its neighbour. */
+  .shelf-book[data-lean] {
+    rotate: 7deg;
+    animation-name: shelf-drop, shelf-lean;
+    animation-duration: 530ms, 420ms;
+    animation-delay: calc(150ms + var(--shelf-i, 0) * 55ms), calc(450ms + var(--shelf-i, 0) * 55ms);
+  }
+  .shelf-plank {
+    transform-origin: left;
+    animation: shelf-plank 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  /* Ruled "catalogue card" lines. */
+  .ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(2.5rem - 1px),
+      var(--rule) calc(2.5rem - 1px),
+      var(--rule) 2.5rem
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  /* Delays would otherwise survive the rule above and make content pop in late. Show it at rest. */
+  .shelf-book,
+  .shelf-plank,
+  .skeleton,
+  .skeleton::after {
+    animation: none !important;
+  }
+}
