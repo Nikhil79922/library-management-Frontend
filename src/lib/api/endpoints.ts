@@ -27,7 +27,7 @@ export const authApi = {
     api<AuthResponse>("/auth/otp/phone/verify", { method: "POST", body: { email, otp }, auth: false }),
   /** Requires the Google OAuth session cookie set during /oauth2/authorization/google. */
   registerGooglePhone: (body: RegisterPhoneRequest) =>
-    api<RegistrationResponse>("/auth/phone/register", { method: "POST", body, auth: false }),
+    api<RegistrationResponse>("/auth/phone/register", { method: "POST", body, auth: true }),
 
   login: (body: LoginRequest) => api<AuthResponse>("/auth/login", { method: "POST", body, auth: false }),
   adminLogin: (body: LoginRequest) => api<AuthResponse>("/admin/auth/login", { method: "POST", body, auth: false }),
@@ -67,11 +67,11 @@ export const booksApi = {
   byIsbn: (isbn: string) => api<BookResponse>(`/books/isbn/${encodeURIComponent(isbn)}`),
   countActive: () => api<number>("/books/count/active"),
   countAvailable: () => api<number>("/books/count/available"),
-  create: (body: CreateBookRequest) => api<BookResponse>("/books", { method: "POST", body }),
-  createBulk: (body: CreateBookRequest[]) => api<BookResponse[]>("/books/bulk", { method: "POST", body }),
-  update: (id: number, body: UpdateBookRequest) => api<BookResponse>(`/books/${id}`, { method: "PATCH", body }),
-  deactivate: (id: number) => apiRequest<null>(`/books/${id}`, { method: "DELETE" }),
-  hardDelete: (id: number) => apiRequest<null>(`/books/${id}/hard`, { method: "DELETE" }),
+  create: (body: CreateBookRequest) => api<BookResponse>("/admin/books", { method: "POST", body }),
+  createBulk: (body: CreateBookRequest[]) => api<BookResponse[]>("/admin/books/bulk", { method: "POST", body }),
+  update: (id: number, body: UpdateBookRequest) => api<BookResponse>(`/admin/books/${id}`, { method: "PATCH", body }),
+  deactivate: (id: number) => apiRequest<null>(`/admin/books/${id}`, { method: "DELETE" }),
+  hardDelete: (id: number) => apiRequest<null>(`/admin/books/${id}/hard`, { method: "DELETE" }),
 };
 
 /** Backend caps bulk create at 20 books per request (@Size(max = 20)). */
@@ -93,8 +93,8 @@ export const genresApi = {
     api<PageResponse<GenreResponse>>("/genres/search", { query: { searchTerm, ...q } }),
   byId: (id: number) => api<GenreResponse>(`/genres/${id}`),
   countActive: () => api<number>("/genres/count/active"),
-  create: (body: GenreRequest) => api<GenreResponse>("/genres", { method: "POST", body }),
-  update: (id: number, body: GenreRequest) => api<GenreResponse>(`/genres/${id}`, { method: "PUT", body }),
-  deactivate: (id: number) => apiRequest<null>(`/genres/${id}`, { method: "DELETE" }),
-  hardDelete: (id: number) => apiRequest<null>(`/genres/${id}/hard`, { method: "DELETE" }),
+  create: (body: GenreRequest) => api<GenreResponse>("/admin/genres", { method: "POST", body }),
+  update: (id: number, body: GenreRequest) => api<GenreResponse>(`/admin/genres/${id}`, { method: "PUT", body }),
+  deactivate: (id: number) => apiRequest<null>(`/admin/genres/${id}`, { method: "DELETE" }),
+  hardDelete: (id: number) => apiRequest<null>(`/admin/genres/${id}/hard`, { method: "DELETE" }),
 };
