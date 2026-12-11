@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { StaffOnly } from "@/components/shell/staff-only";
 import { BookDetailSkeleton } from "../book-detail";
 import { EditBook } from "./edit-book";
@@ -16,10 +17,12 @@ export const instant = false;
 
 export default function EditBookPage() {
   return (
-    <StaffOnly>
-      <Suspense fallback={<BookDetailSkeleton />}>
-        <EditBook />
-      </Suspense>
-    </StaffOnly>
+    <PageTransition>
+      <StaffOnly>
+        <Suspense fallback={<BookDetailSkeleton />}>
+          <EditBook />
+        </Suspense>
+      </StaffOnly>
+    </PageTransition>
   );
 }

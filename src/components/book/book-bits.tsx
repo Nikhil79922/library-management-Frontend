@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { BookResponse } from "@/lib/api/types";
 import { cn, formatPrice, formatYear } from "@/lib/utils";
 import { Badge } from "@/components/ui/misc";
+import { CoverSource } from "@/components/motion/cover-morph";
 import { BookCover } from "./book-cover";
 
 export function availabilityTone(b: Pick<BookResponse, "availableCopies" | "totalCopies" | "active">) {
@@ -57,12 +58,12 @@ export function CopiesMeter({ available, total, className }: { available: number
 /** `index` is the card's place in its grid, for a short stagger as the covers rise into view. */
 export function BookCard({ book, priority, index = 0 }: { book: BookResponse; priority?: boolean; index?: number }) {
   return (
-    <Link href={`/books/${book.id}`} className="group block focus-visible:outline-offset-4">
-      {/* Backwards fill only: a held clip-path would cut off the cover's shadow and its turn on hover. */}
-      <div
-        className={cn("relative animate-[unveil_1100ms_cubic-bezier(0.16,1,0.3,1)_backwards]", !book.active && "opacity-60 saturate-50")}
-        style={{ animationDelay: `${Math.min(index, 9) * 55}ms` }}
-      >
+    <Link
+      href={`/books/${book.id}`}
+      className="group block animate-cover-in focus-visible:outline-offset-4"
+      style={{ animationDelay: `${Math.min(index, 9) * 45}ms` }}
+    >
+      <CoverSource bookId={book.id} className={cn("relative", !book.active && "opacity-60 saturate-50")}>
         <BookCover
           title={book.title}
           author={book.author}
@@ -72,7 +73,7 @@ export function BookCard({ book, priority, index = 0 }: { book: BookResponse; pr
           interactive
           priority={priority}
         />
-      </div>
+      </CoverSource>
       <div className="mt-4 space-y-1">
         <h3 className="font-display text-[1.375rem] leading-[1.15] text-ink line-clamp-2 wrap-break-word transition-colors group-hover:text-accent">
           {book.title}
@@ -124,15 +125,16 @@ export function BookList({ children }: { children: React.ReactNode }) {
   return <div className="@container border-t border-rule">{children}</div>;
 }
 
-export function BookRow({ book }: { book: BookResponse }) {
+export function BookRow({ book, index = 0 }: { book: BookResponse; index?: number }) {
   return (
     <Link
       href={`/books/${book.id}`}
-      className="group grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-5 border-b border-rule py-4 @xl:grid-cols-[3rem_minmax(0,2fr)_minmax(0,1fr)_8rem] @2xl:grid-cols-[3rem_minmax(0,2fr)_minmax(0,1fr)_8.5rem_8rem]"
+      style={{ animationDelay: `${Math.min(index, 10) * 30}ms` }}
+      className="group grid animate-rise grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-5 border-b border-rule py-4 @xl:grid-cols-[3rem_minmax(0,2fr)_minmax(0,1fr)_8rem] @2xl:grid-cols-[3rem_minmax(0,2fr)_minmax(0,1fr)_8.5rem_8rem]"
     >
-      <div className={cn("w-12", !book.active && "opacity-60 saturate-50")}>
+      <CoverSource bookId={book.id} className={cn("w-12", !book.active && "opacity-60 saturate-50")}>
         <BookCover title={book.title} author={book.author} seed={`${book.title}|${book.isbn}`} coverImageUrl={book.coverImageUrl} />
-      </div>
+      </CoverSource>
       <div className="min-w-0">
         <p className="font-display text-[1.375rem] leading-tight text-ink line-clamp-2 wrap-break-word transition-colors group-hover:text-accent">
           {book.title}

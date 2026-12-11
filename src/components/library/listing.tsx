@@ -1,9 +1,11 @@
 "use client";
 
-import { motion } from "motion/react";
+import { useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { PageResponse } from "@/lib/api/types";
 import { errorMessage } from "@/lib/api/client";
+import { scrollToTopOf } from "@/lib/scroll";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
@@ -24,15 +26,24 @@ export function FilterTabs<T extends string>({
   options: ReadonlyArray<{ value: T; label: string }>;
   onChange: (value: T) => void;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  /** On phones the words run off the edge: bring the chosen one to the middle. */
+  const centre = (word: HTMLElement) => {
+    const el = strip.current;
+    if (el) el.scrollTo({ left: word.offsetLeft - (el.clientWidth - word.clientWidth) / 2 });
+  };
   return (
-    <div role="group" aria-label={label} className="-mx-4 flex gap-7 overflow-x-auto border-b border-rule px-4 sm:mx-0 sm:px-0">
+    <motion.div ref={strip} layoutScroll role="group" aria-label={label} className="scroll-strip relative -mx-4 flex gap-7 overflow-x-auto border-b border-rule px-4 sm:mx-0 sm:px-0">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={o.value === value}
-          onClick={() => onChange(o.value)}
-          className={cn("caps relative h-12 shrink-0 transition-colors", o.value === value ? "text-ink" : "text-muted hover:text-ink")}
+          onClick={(e) => {
+            centre(e.currentTarget);
+            onChange(o.value);
+          }}
+          className={cn("caps relative h-12 shrink-0 transition-colors duration-300", o.value === value ? "text-ink" : "text-muted hover:text-ink")}
         >
           {o.label}
           {o.value === value && (
@@ -40,7 +51,7 @@ export function FilterTabs<T extends string>({
           )}
         </button>
       ))}
-    </div>
+    </motion.div>
   );
 }
 
@@ -55,6 +66,7 @@ export function Listing<T extends { id: number }>({
   noun,
   onPageChange,
   header,
+  scope = "",
 }: {
   query: UseQueryResult<PageResponse<T>>;
   row: (item: T) => React.ReactNode;
@@ -63,7 +75,14 @@ export function Listing<T extends { id: number }>({
   onPageChange: (page: number) => void;
   /** Column headings, shown from md up. Give it the same grid classes as the rows. */
   header?: React.ReactNode;
+  /** What the list is showing (a tab, a filter). A new scope is a new list; within one, a row that goes closes up after itself. */
+  scope?: string;
 }) {
+  const top = useRef<HTMLDivElement>(null);
+  // The last answer stays up while the next one loads, so the new scope only counts once its rows are here.
+  const [shown, setShown] = useState(scope);
+  if (shown !== scope && !query.isPlaceholderData) setShown(scope);
+
   if (query.isPending) {
     return (
       <div role="status" aria-label="Loading" className="divide-y divide-rule">
@@ -91,17 +110,21 @@ export function Listing<T extends { id: number }>({
     );
   }
   const data = query.data;
-  if (data.totalElements === 0) return <EmptyState className="mt-8" {...empty} />;
+  if (data.totalElements === 0) return <EmptyState className="mt-8 animate-rise" {...empty} />;
 
   return (
-    <div className={cn("transition-opacity duration-300", query.isPlaceholderData && "opacity-50")}>
+    <div ref={top} className={cn("transition-opacity duration-300", query.isPlaceholderData && "opacity-50")}>
       {header && <div className="caps hidden border-b border-rule py-3 text-muted md:block">{header}</div>}
-      <ul className="divide-y divide-rule border-b border-rule">
-        {data.content.map((item, i) => (
-          <li key={item.id} className="animate-rise" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
-            {row(item)}
-          </li>
-        ))}
+      <ul key={`${shown}:${data.page}`} className="divide-y divide-rule border-b border-rule">
+        <AnimatePresence initial={false}>
+          {data.content.map((item, i) => (
+            <motion.li key={item.id} exit={{ opacity: 0, height: 0, overflow: "hidden" }} transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}>
+              <div className="animate-rise" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
+                {row(item)}
+              </div>
+            </motion.li>
+          ))}
+        </AnimatePresence>
       </ul>
       <Pagination
         page={data.page}
@@ -109,7 +132,10 @@ export function Listing<T extends { id: number }>({
         totalElements={data.totalElements}
         size={data.size}
         noun={noun}
-        onPageChange={onPageChange}
+        onPageChange={(page) => {
+          onPageChange(page);
+          scrollToTopOf(top.current);
+        }}
       />
     </div>
   );

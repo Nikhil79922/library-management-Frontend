@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { setScroller, settleScroll } from "@/lib/scroll";
 
 /**
  * Inertial wheel scrolling (Lenis). Mouse and trackpad only: touch already scrolls with its own
@@ -19,12 +21,27 @@ export function SmoothScroll() {
         anchors: true,
         prevent: () => document.body.hasAttribute("data-scroll-locked"),
       });
-      stop = () => lenis.destroy();
+      setScroller(lenis);
+      stop = () => {
+        setScroller(null);
+        lenis.destroy();
+      };
     });
     return () => {
       cancelled = true;
       stop();
     };
   }, []);
+  return (
+    <Suspense fallback={null}>
+      <SettleOnRoute />
+    </Suspense>
+  );
+}
+
+/** A new page starts where Next.js puts it, rather than carrying on with the last page's glide. */
+function SettleOnRoute() {
+  const pathname = usePathname();
+  useEffect(() => settleScroll(), [pathname]);
   return null;
 }

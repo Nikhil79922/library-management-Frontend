@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { BookDetail, BookDetailSkeleton } from "./book-detail";
 
 export const metadata: Metadata = { title: "Book" };
@@ -14,8 +15,10 @@ export const instant = false;
 
 export default function BookPage() {
   return (
-    <Suspense fallback={<BookDetailSkeleton />}>
-      <BookDetail />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<BookDetailSkeleton />}>
+        <BookDetail />
+      </Suspense>
+    </PageTransition>
   );
 }

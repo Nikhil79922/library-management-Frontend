@@ -17,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       <aside className="sticky top-0 hidden h-dvh lg:block" aria-hidden="true">
         <Lamp className="h-full" rest={[0.5, 0.4]}>
-          <SpineWall rows={5} perRow={24} />
+          <SpineWall rows={5} />
           <p className="absolute inset-x-12 bottom-12 z-10 font-display text-5xl leading-[1.05] text-[#f2ede1] xl:text-6xl">
             Every shelf,
             <br />

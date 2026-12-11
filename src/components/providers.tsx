@@ -12,6 +12,7 @@ import { applyQueryDefaults, staleTimes } from "@/lib/query-config";
 
 const toasterOptions: ToasterProps = {
   position: "bottom-right",
+  mobileOffset: { bottom: "max(16px, env(safe-area-inset-bottom))" },
   toastOptions: {
     classNames: {
       toast: "!bg-surface !text-ink !border !border-rule !shadow-pop !rounded-lg !font-sans",

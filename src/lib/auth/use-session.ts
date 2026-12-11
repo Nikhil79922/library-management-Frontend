@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { coverPage } from "@/components/motion/curtain";
+import { CURTAIN, coverPage } from "@/components/motion/curtain";
 import { authApi } from "@/lib/api/endpoints";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import type { AuthResponse } from "@/lib/api/types";
@@ -29,7 +29,7 @@ export function useSignIn() {
       await coverPage();
       queryClient.clear();
       setSession(auth);
-      router.replace(next);
+      router.replace(next, CURTAIN);
     },
     [queryClient, router],
   );
@@ -49,7 +49,7 @@ export function useSignOut() {
     markSignedOut();
     clearSession();
     queryClient.clear();
-    router.replace("/login");
+    router.replace("/login", CURTAIN);
     void toast().then((t) => t.success("Signed out"));
   }, [queryClient, router]);
 
@@ -60,7 +60,7 @@ export function useSignOut() {
       markSignedOut();
       clearSession();
       queryClient.clear();
-      router.replace("/login");
+      router.replace("/login", CURTAIN);
       void toast().then((t) =>
         t.success("Signed out of all devices", {
           description: `${revoked} active session${revoked === 1 ? "" : "s"} ended.`,
@@ -72,7 +72,7 @@ export function useSignOut() {
         markSignedOut();
         clearSession();
         queryClient.clear();
-        router.replace("/login");
+        router.replace("/login", CURTAIN);
         return;
       }
       void toast().then((t) => t.error(errorMessage(err)));

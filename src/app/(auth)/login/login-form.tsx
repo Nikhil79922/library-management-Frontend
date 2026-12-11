@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { useClientSearchParam } from "@/lib/use-search-param";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as Tabs from "@radix-ui/react-tabs";
+import { AutoHeight } from "@/components/motion/auto-height";
 import { AnimatePresence, motion } from "motion/react";
 import { z } from "zod";
 import { authApi } from "@/lib/api/endpoints";
@@ -67,21 +68,23 @@ export function LoginForm() {
       <>
         <RedirectIfSignedIn to={next} />
         <StepIndicator steps={["Verify email", "Verify phone"]} current={pending.step === "email" ? 0 : 1} />
-        <AnimatePresence mode="wait" initial={false}>
-          {pending.step === "email" ? (
-            <StepMotion stepKey="email">
-              <EmailVerifyStep
-                email={pending.email}
-                onVerified={() => setPending({ ...pending, step: "phone", sent: false })}
-                onAlreadyVerified={() => setPending({ ...pending, step: "phone", sent: false })}
-              />
-            </StepMotion>
-          ) : (
-            <StepMotion stepKey="phone">
-              <PhoneVerifyStep email={pending.email} autoSend={!pending.sent} onVerified={(auth) => signIn(auth, next)} />
-            </StepMotion>
-          )}
-        </AnimatePresence>
+        <AutoHeight>
+          <AnimatePresence mode="wait" initial={false}>
+            {pending.step === "email" ? (
+              <StepMotion stepKey="email">
+                <EmailVerifyStep
+                  email={pending.email}
+                  onVerified={() => setPending({ ...pending, step: "phone", sent: false })}
+                  onAlreadyVerified={() => setPending({ ...pending, step: "phone", sent: false })}
+                />
+              </StepMotion>
+            ) : (
+              <StepMotion stepKey="phone">
+                <PhoneVerifyStep email={pending.email} autoSend={!pending.sent} onVerified={(auth) => signIn(auth, next)} />
+              </StepMotion>
+            )}
+          </AnimatePresence>
+        </AutoHeight>
         <button
           type="button"
           onClick={() => setPending(null)}
@@ -124,25 +127,27 @@ export function LoginForm() {
           ))}
         </Tabs.List>
 
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={method}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.16 }}
-          >
-            <Tabs.Content value="password" forceMount hidden={method !== "password"}>
-              {method === "password" && <PasswordLogin next={next} onIncomplete={setPending} />}
-            </Tabs.Content>
-            <Tabs.Content value="email" forceMount hidden={method !== "email"}>
-              {method === "email" && <EmailCodeLogin next={next} onIncomplete={setPending} />}
-            </Tabs.Content>
-            <Tabs.Content value="phone" forceMount hidden={method !== "phone"}>
-              {method === "phone" && <PhoneCodeLogin next={next} />}
-            </Tabs.Content>
-          </motion.div>
-        </AnimatePresence>
+        <AutoHeight>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={method}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+            >
+              <Tabs.Content value="password" forceMount hidden={method !== "password"}>
+                {method === "password" && <PasswordLogin next={next} onIncomplete={setPending} />}
+              </Tabs.Content>
+              <Tabs.Content value="email" forceMount hidden={method !== "email"}>
+                {method === "email" && <EmailCodeLogin next={next} onIncomplete={setPending} />}
+              </Tabs.Content>
+              <Tabs.Content value="phone" forceMount hidden={method !== "phone"}>
+                {method === "phone" && <PhoneCodeLogin next={next} />}
+              </Tabs.Content>
+            </motion.div>
+          </AnimatePresence>
+        </AutoHeight>
       </Tabs.Root>
 
       <Divider label="or" />
@@ -222,7 +227,7 @@ function PasswordLogin({ next, onIncomplete }: { next: string; onIncomplete: (p:
         label="Password"
         error={formState.errors.password?.message}
         aside={
-          <Link href="/forgot-password" className="text-xs font-medium text-accent underline-offset-4 hover:underline">
+          <Link href="/forgot-password" className="tap text-xs font-medium text-accent underline-offset-4 hover:underline">
             Forgot password?
           </Link>
         }

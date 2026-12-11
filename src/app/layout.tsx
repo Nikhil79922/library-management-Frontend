@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f3ef" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a09" },
-  ],
+  // Dark is the house theme whatever the device prefers; ThemeToggle keeps this in step.
+  themeColor: "#0a0a09",
+  // Android: the keyboard shrinks the page instead of covering it, so bottom sheets stay in view.
+  interactiveWidget: "resizes-content",
 };
 
 /**

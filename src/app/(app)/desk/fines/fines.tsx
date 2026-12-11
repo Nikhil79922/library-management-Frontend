@@ -53,6 +53,7 @@ export function DeskFines() {
       <FineList
         withMember
         query={query}
+        scope={tab}
         empty={
           tab === "PENDING"
             ? { title: "Nothing to collect", description: "Every fine has been paid or waived." }

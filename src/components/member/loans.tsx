@@ -9,6 +9,7 @@ import type { BookLoan, BookResponse } from "@/lib/api/types";
 import { queryKeys } from "@/lib/hooks";
 import { cn, daysUntil, dueLabel, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { CoverSource } from "@/components/motion/cover-morph";
 import { BookCover } from "@/components/book/book-cover";
 
 const dayFmt = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
@@ -26,9 +27,6 @@ export function dueTone(loan: Pick<BookLoan, "overdue" | "dueDate">) {
 
 export const canRenew = (loan: BookLoan) =>
   loan.status === "CHECKED_OUT" && !loan.overdue && loan.renewalCount < loan.maxRenewalCount;
-
-/** Covers rise from the bottom edge. Backwards fill only, so the finished cover isn't clipped and keeps its shadow. */
-export const unveil = "animate-[unveil_1100ms_cubic-bezier(0.16,1,0.3,1)_backwards]";
 
 /** The cover behind a loan, or a placeholder of the same size until the book's record arrives. */
 export function LoanCover({ book, interactive, className }: { book: BookResponse | undefined; interactive?: boolean; className?: string }) {
@@ -99,19 +97,22 @@ export function OpenLoan({ loan, book, large, index = 0 }: { loan: BookLoan; boo
           : "grid-cols-[7.5rem_minmax(0,1fr)] sm:grid-cols-[11rem_minmax(0,1fr)]",
       )}
     >
-      <Link href={`/books/${loan.bookId}`} aria-hidden="true" tabIndex={-1} className={cn("group block", unveil)} style={{ animationDelay: `${120 + index * 110}ms` }}>
-        <LoanCover book={book} interactive />
+      <Link href={`/books/${loan.bookId}`} aria-hidden="true" tabIndex={-1} className={"group block animate-cover-in"} style={{ animationDelay: `${120 + index * 110}ms` }}>
+        <CoverSource bookId={loan.bookId}>
+          <LoanCover book={book} interactive />
+        </CoverSource>
       </Link>
 
       <div className="flex min-w-0 flex-col">
         <p className={dueTone(loan)}>{dueLabel(loan.dueDate)}</p>
         <p className={cn("mt-1 font-display leading-[0.95] text-ink tnum", large ? "text-[3.25rem] sm:text-7xl lg:text-[8rem]" : "text-[3.25rem] sm:text-7xl")}>
           <span className="line-mask" style={{ "--i": 1 + index } as React.CSSProperties}>
-            <span>{shortDate(loan.dueDate)}</span>
+            {/* Keyed by the date, so a renewal rolls the new one in. */}
+            <span key={loan.dueDate}>{shortDate(loan.dueDate)}</span>
           </span>
         </p>
         <h3 className="mt-4 font-display text-2xl leading-tight text-ink wrap-break-word sm:text-[1.75rem]">
-          <Link href={`/books/${loan.bookId}`} className="hover:text-accent">
+          <Link href={`/books/${loan.bookId}`} className="tap inline-block transition-colors hover:text-accent">
             {book?.title ?? `Book ${loan.bookId}`}
           </Link>
         </h3>

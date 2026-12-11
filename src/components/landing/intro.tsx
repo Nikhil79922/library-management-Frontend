@@ -39,7 +39,7 @@ export function Intro() {
         /* storage blocked: it plays again next time */
       }
       const lift = el.animate(
-        [{ clipPath: "inset(0 0 0 0)" }, { clipPath: "inset(0 0 100% 0)" }],
+        [{ transform: "none" }, { transform: "translateY(-100%)" }],
         { duration: 1000, easing: "cubic-bezier(0.76,0,0.24,1)", fill: "forwards" },
       );
       void lift.finished.then(() => {
@@ -54,10 +54,12 @@ export function Intro() {
     const removeListeners = () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("wheel", finish);
+      window.removeEventListener("touchmove", finish);
       el.removeEventListener("click", onClick);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("wheel", finish, { passive: true });
+    window.addEventListener("touchmove", finish, { passive: true });
     el.addEventListener("click", onClick);
 
     return () => {

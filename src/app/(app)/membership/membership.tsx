@@ -152,7 +152,7 @@ function Current({ sub }: { sub: Subscription }) {
           ]}
         />
         {sub.valid && (
-          <Button variant="quiet-danger" className="-ml-5 mt-4" onClick={() => setCancelling(true)}>
+          <Button variant="quiet-danger" className="-ml-4 mt-4 sm:-ml-5" onClick={() => setCancelling(true)}>
             Cancel membership
           </Button>
         )}
@@ -270,22 +270,24 @@ function Plans({ current, ready, onChoose }: { current: Subscription | null; rea
 /** When a plan can be chosen, the whole row is the button. */
 function PlanRow({ plan: p, onChoose }: { plan: SubscriptionPlan; onChoose?: () => void }) {
   const soft = cn("text-muted", onChoose && "transition-colors duration-300 group-hover:text-on-accent group-focus-visible:text-on-accent");
+  const slide = onChoose && "transition-[color,translate] duration-500 ease-expo sm:group-hover:translate-x-6 sm:group-focus-visible:translate-x-6";
+  const slideBack = onChoose && "transition-[color,translate] duration-500 ease-expo sm:group-hover:-translate-x-6 sm:group-focus-visible:-translate-x-6";
   const grid = "grid w-full gap-x-10 gap-y-4 text-left sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.7fr)_12rem]";
 
   const body = (
     <>
-      <span className="min-w-0">
+      <span className={cn("min-w-0", slide)}>
         <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
           <span className={cn("font-display leading-none wrap-break-word", onChoose ? "text-5xl sm:text-7xl" : "text-4xl")}>{p.name}</span>
           {p.badgeText && <Badge tone="accent">{p.badgeText}</Badge>}
         </span>
         {p.description && <span className={cn("mt-3 block max-w-[52ch] leading-relaxed wrap-break-word", soft)}>{p.description}</span>}
       </span>
-      <span className={cn("sm:col-start-1 lg:col-start-2", soft)}>
+      <span className={cn("sm:col-start-1 lg:col-start-2", soft, slide)}>
         {plural(p.maxBooksAllowed, "book")} at a time
         <span className="block">Up to {plural(p.maxDaysPerBook, "day")} each</span>
       </span>
-      <span className="sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:text-right lg:col-start-3 lg:row-span-1">
+      <span className={cn("sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:text-right lg:col-start-3 lg:row-span-1", slideBack)}>
         <span className={cn("block font-display leading-none tnum", onChoose ? "text-4xl sm:text-6xl" : "text-3xl")}>{formatMoney(p.price, p.currency)}</span>
         <span className={cn("mt-1.5 block", soft)}>for {plural(p.durationDays, "day")}</span>
         {onChoose && <span className="caps mt-5 inline-block border-b border-current pb-1">Choose {p.name}</span>}
@@ -300,7 +302,7 @@ function PlanRow({ plan: p, onChoose }: { plan: SubscriptionPlan; onChoose?: () 
       onClick={onChoose}
       className={cn(
         grid,
-        "group relative isolate overflow-hidden py-9 text-ink transition-[color,padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] before:absolute before:inset-0 before:-z-10 before:origin-bottom before:scale-y-0 before:bg-accent before:transition-[scale] before:duration-500 before:ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-on-accent hover:before:scale-y-100 focus-visible:text-on-accent focus-visible:before:scale-y-100 sm:hover:px-6 sm:focus-visible:px-6",
+        "group relative isolate overflow-hidden py-9 text-ink transition-colors duration-500 ease-expo before:absolute before:inset-0 before:-z-10 before:origin-bottom before:scale-y-0 before:bg-accent before:transition-[scale] before:duration-500 before:ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-on-accent hover:before:scale-y-100 focus-visible:text-on-accent focus-visible:before:scale-y-100",
       )}
     >
       {body}

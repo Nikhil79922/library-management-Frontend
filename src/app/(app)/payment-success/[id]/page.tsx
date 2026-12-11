@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { PaymentSuccess } from "./payment-success";
 
 export const metadata: Metadata = { title: "Payment" };
@@ -9,8 +10,10 @@ export const instant = false;
 
 export default function PaymentSuccessPage() {
   return (
-    <Suspense fallback={null}>
-      <PaymentSuccess />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={null}>
+        <PaymentSuccess />
+      </Suspense>
+    </PageTransition>
   );
 }

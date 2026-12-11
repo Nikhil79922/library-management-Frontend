@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Overview } from "./overview";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -12,5 +13,9 @@ export const metadata: Metadata = { title: "Overview" };
 export const instant = false;
 
 export default function DashboardPage() {
-  return <Overview />;
+  return (
+    <PageTransition>
+      <Overview />
+    </PageTransition>
+  );
 }

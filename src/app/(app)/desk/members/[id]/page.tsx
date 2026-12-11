@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { StaffOnly } from "@/components/shell/staff-only";
 import { MemberDetail } from "./member-detail";
 
@@ -10,10 +11,12 @@ export const instant = false;
 
 export default function MemberDetailPage() {
   return (
-    <StaffOnly>
-      <Suspense>
-        <MemberDetail />
-      </Suspense>
-    </StaffOnly>
+    <PageTransition>
+      <StaffOnly>
+        <Suspense>
+          <MemberDetail />
+        </Suspense>
+      </StaffOnly>
+    </PageTransition>
   );
 }

@@ -7,7 +7,7 @@ import { Mark } from "@/components/brand";
 /*
  * The page curtain: a black sheet with a gold leading edge that rises over the page, holds while
  * the next route commits, then lifts away. It covers moves between the public pages, sign-in and
- * the library itself. Pages inside the library use the quicker RouteTransition instead.
+ * the library itself. Pages inside the library use the quicker PageTransition instead.
  */
 
 const EASE = "cubic-bezier(0.76, 0, 0.24, 1)";
@@ -22,11 +22,15 @@ let failsafe: ReturnType<typeof setTimeout> | undefined;
 
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Navigation options for a move made behind the curtain, so pages don't animate a second time. */
+export const CURTAIN = { transitionTypes: ["curtain"] };
+
 /** Raise the curtain. Resolves once the page is hidden (immediately under reduced motion). */
 export async function coverPage(): Promise<void> {
   if (typeof window === "undefined" || !sheet || covered || still()) return;
   covered = true;
   sheet.style.visibility = "visible";
+  sheet.style.viewTransitionName = "curtain"; // keeps it on top if a view transition runs underneath
   clearTimeout(failsafe);
   failsafe = setTimeout(() => void revealPage(), FAILSAFE_MS);
   sheet.querySelector<HTMLElement>("[data-mark]")?.animate(
@@ -46,7 +50,10 @@ export async function revealPage(): Promise<void> {
   await sheet
     .animate([{ transform: "none" }, { transform: "translateY(-101%)" }], { duration: REVEAL_MS, easing: EASE, fill: "both" })
     .finished.catch(() => {});
-  if (!covered && sheet) sheet.style.visibility = "hidden";
+  if (!covered && sheet) {
+    sheet.style.visibility = "hidden";
+    sheet.style.viewTransitionName = "";
+  }
 }
 
 /** Public pages and sign-in; everything else is inside the library. */
@@ -76,7 +83,7 @@ export function Curtain() {
       e.preventDefault();
       const href = url.pathname + url.search + url.hash;
       router.prefetch(href);
-      void coverPage().then(() => router.push(href));
+      void coverPage().then(() => router.push(href, CURTAIN));
     };
     window.addEventListener("click", onClick, true);
     return () => {
@@ -90,6 +97,7 @@ export function Curtain() {
       <div
         ref={ref}
         aria-hidden="true"
+        style={{ viewTransitionClass: "above" } as React.CSSProperties}
         className="invisible fixed inset-0 z-[90] flex items-center justify-center border-t-2 border-[#d6b56c] bg-[#0a0a09] text-[#f2ede1]"
       >
         <span data-mark="" className="flex items-center gap-4">

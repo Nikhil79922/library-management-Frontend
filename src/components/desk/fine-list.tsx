@@ -113,11 +113,14 @@ const columns = (withMember: boolean) =>
 
 export function FineList({
   query,
+  scope,
   withMember,
   empty,
   onPageChange,
 }: {
   query: UseQueryResult<PageResponse<Fine>>;
+  /** See Listing. */
+  scope?: string;
   /** Show whose fine it is. Off on a member's own page. */
   withMember?: boolean;
   empty: { title: string; description?: React.ReactNode };
@@ -131,6 +134,7 @@ export function FineList({
     <>
       <Listing
         query={query}
+        scope={scope}
         noun={["fine", "fines"]}
         empty={empty}
         onPageChange={onPageChange}

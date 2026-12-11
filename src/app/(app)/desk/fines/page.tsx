@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { StaffOnly } from "@/components/shell/staff-only";
 import { DeskFines } from "./fines";
 
@@ -10,10 +11,12 @@ export const instant = false;
 
 export default function DeskFinesPage() {
   return (
-    <StaffOnly>
-      <Suspense>
-        <DeskFines />
-      </Suspense>
-    </StaffOnly>
+    <PageTransition>
+      <StaffOnly>
+        <Suspense>
+          <DeskFines />
+        </Suspense>
+      </StaffOnly>
+    </PageTransition>
   );
 }

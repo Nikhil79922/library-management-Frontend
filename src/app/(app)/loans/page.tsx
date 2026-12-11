@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Loans } from "./loans";
 
 export const metadata: Metadata = { title: "Loans" };
@@ -9,8 +10,10 @@ export const instant = false;
 
 export default function LoansPage() {
   return (
-    <Suspense fallback={null}>
-      <Loans />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={null}>
+        <Loans />
+      </Suspense>
+    </PageTransition>
   );
 }

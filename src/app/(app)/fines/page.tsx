@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Fines } from "./fines";
 
 export const metadata: Metadata = { title: "Fines" };
@@ -9,8 +10,10 @@ export const instant = false;
 
 export default function FinesPage() {
   return (
-    <Suspense fallback={null}>
-      <Fines />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={null}>
+        <Fines />
+      </Suspense>
+    </PageTransition>
   );
 }

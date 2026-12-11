@@ -74,7 +74,7 @@ export function BookCover({ title, author, genre, seed, coverImageUrl, className
       {!showImage && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.18] mix-blend-overlay"
+          className="pointer-events-none absolute inset-0 opacity-[0.12]"
           style={{
             backgroundImage:
               "repeating-linear-gradient(0deg, rgba(255,255,255,.35) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.35) 0 1px, transparent 1px 3px)",

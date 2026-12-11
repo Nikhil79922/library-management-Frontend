@@ -152,6 +152,7 @@ function History() {
       />
       <Listing
         query={loans}
+        scope={tab}
         noun={["loan", "loans"]}
         onPageChange={setPage}
         empty={EMPTY[tab]}
@@ -176,7 +177,7 @@ function LoanRow({ loan, book }: { loan: BookLoan; book: BookResponse | undefine
         <LoanCover book={book} />
       </div>
       <div className="min-w-0">
-        <Link href={`/books/${loan.bookId}`} className="font-display text-[1.375rem] leading-tight text-ink wrap-break-word hover:text-accent sm:text-2xl">
+        <Link href={`/books/${loan.bookId}`} className="tap inline-block font-display text-[1.375rem] leading-tight text-ink transition-colors wrap-break-word hover:text-accent sm:text-2xl">
           {book?.title ?? `Book ${loan.bookId}`}
         </Link>
         <p className="mt-1 text-sm text-muted">

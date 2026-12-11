@@ -91,6 +91,7 @@ export function DeskLoans() {
       <LoanList
         withMember
         query={query}
+        scope={`${status}|${userId ?? ""}|${bookId ?? ""}`}
         empty={
           filtered
             ? { title: "No loans match", description: "Check the member and book IDs, or try another status." }

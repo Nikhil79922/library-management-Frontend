@@ -17,7 +17,8 @@ import { EmptyState, Lines } from "@/components/ui/misc";
 import { BookCard, BookGrid, BookGridSkeleton } from "@/components/book/book-bits";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { loanStatus } from "@/components/library/status";
-import { LoanCover, OpenLoan, dueTone, shortDate, unveil } from "@/components/member/loans";
+import { LoanCover, OpenLoan, dueTone, shortDate } from "@/components/member/loans";
+import { CoverSource } from "@/components/motion/cover-morph";
 import { PendingNotice } from "@/components/member/payment";
 import { Section, TextLink } from "@/components/member/section";
 
@@ -40,7 +41,7 @@ function Greeting({ children, actions }: { children?: React.ReactNode; actions?:
   const firstName = user?.fullName.split(" ")[0] ?? "";
   return (
     <header className="relative pb-9 pt-2 sm:pb-14 sm:pt-6">
-      <h1 className="font-display text-[clamp(3.25rem,11.5vw,11rem)] leading-[0.92] text-ink wrap-break-word">
+      <h1 className="font-display text-[clamp(3.25rem,min(11.5vw,24dvh),11rem)] leading-[0.92] text-ink wrap-break-word">
         <Lines lines={[`${greeting()},`, firstName]} />
       </h1>
       <div className="mt-7 flex flex-wrap items-end justify-between gap-x-12 gap-y-6 sm:mt-10">
@@ -151,14 +152,16 @@ function OnLoanNow({ loans }: { loans: BookLoan[] }) {
   return (
     <Section {...heading}>
       {/* Phones: a strip to swipe, so the covers stay large. */}
-      <ul className="-mx-4 flex snap-x gap-5 overflow-x-auto px-4 pb-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-8 sm:gap-y-12 sm:overflow-visible sm:px-0 lg:grid-cols-5">
+      <ul className="scroll-strip -mx-4 flex snap-x gap-5 overflow-x-auto px-4 pb-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-8 sm:gap-y-12 sm:overflow-visible sm:px-0 lg:grid-cols-5">
         {shown.map((loan, i) => {
           const book = books.get(loan.bookId);
           return (
             <li key={loan.id} className="w-[62vw] max-w-60 shrink-0 snap-start scroll-ml-4 sm:w-auto sm:max-w-none">
               <Link href={`/books/${loan.bookId}`} className="group block focus-visible:outline-offset-4">
-                <div className={unveil} style={{ animationDelay: `${i * 90}ms` }}>
-                  <LoanCover book={book} interactive />
+                <div className="animate-cover-in" style={{ animationDelay: `${i * 90}ms` }}>
+                  <CoverSource bookId={loan.bookId}>
+                    <LoanCover book={book} interactive />
+                  </CoverSource>
                 </div>
                 <p className={cn("mt-4 text-sm", dueTone(loan))}>{dueLabel(loan.dueDate)}</p>
                 <p className="mt-1 font-display text-[1.375rem] leading-tight text-ink line-clamp-2 wrap-break-word group-hover:text-accent">{book?.title ?? " "}</p>
@@ -337,8 +340,8 @@ function TopGenres() {
         <ul className="divide-y divide-rule border-y border-rule">
           {top.data.content.map((g) => (
             <li key={g.id}>
-              <Link href={`/books?genreId=${g.id}`} className="group flex items-baseline justify-between gap-4 py-3.5 text-ink transition-[color,padding] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] hover:pl-4 hover:text-accent">
-                <span className="min-w-0 font-display text-3xl leading-tight wrap-break-word sm:text-4xl">{g.name}</span>
+              <Link href={`/books?genreId=${g.id}`} className="group flex items-baseline justify-between gap-4 py-3.5 text-ink transition-colors duration-500 hover:text-accent">
+                <span className="min-w-0 transition-transform duration-500 ease-expo group-hover:translate-x-4 font-display text-3xl leading-tight wrap-break-word sm:text-4xl">{g.name}</span>
                 {g.subGenres.length > 0 && <span className="shrink-0 text-sm text-muted">{plural(g.subGenres.length, "sub-genre")}</span>}
               </Link>
             </li>
@@ -372,7 +375,7 @@ function IsbnLookup() {
   };
 
   return (
-    <Section id="isbn-heading" title="Look up an ISBN" className="lg:sticky lg:top-28 lg:self-start">
+    <Section id="isbn-heading" title="Look up an ISBN" className="lg:sticky lg:top-[calc(var(--header)+2.5rem)] lg:self-start">
       <p className="-mt-2 max-w-[40ch] leading-relaxed text-muted sm:-mt-4">The number by the barcode on the back cover, or on the copyright page.</p>
       <form onSubmit={lookup} className="mt-6 flex items-end gap-3" noValidate>
         <label htmlFor="isbn-lookup" className="sr-only">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { BookGridSkeleton } from "@/components/book/book-bits";
 import { Catalogue } from "./catalogue";
 
@@ -15,8 +16,10 @@ export const instant = false;
 
 export default function BooksPage() {
   return (
-    <Suspense fallback={<BookGridSkeleton />}>
-      <Catalogue />
-    </Suspense>
+    <PageTransition>
+      <Suspense fallback={<BookGridSkeleton />}>
+        <Catalogue />
+      </Suspense>
+    </PageTransition>
   );
 }

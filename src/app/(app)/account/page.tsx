@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Account } from "./account";
 
 export const metadata: Metadata = { title: "Account" };
@@ -12,5 +13,9 @@ export const metadata: Metadata = { title: "Account" };
 export const instant = false;
 
 export default function AccountPage() {
-  return <Account />;
+  return (
+    <PageTransition>
+      <Account />
+    </PageTransition>
+  );
 }

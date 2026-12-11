@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { AutoHeight } from "@/components/motion/auto-height";
 import { AnimatePresence } from "motion/react";
 import { z } from "zod";
 import { authApi } from "@/lib/api/endpoints";
@@ -53,37 +54,39 @@ export function RegisterFlow() {
         <AuthHeading title="Create your account" description="Join to browse the catalogue and see what's available." />
       )}
       <StepIndicator steps={STEPS} current={step} />
-      <AnimatePresence mode="wait" initial={false}>
-        {step === 0 && (
-          <StepMotion stepKey="details">
-            <DetailsStep
-              onDone={(e, phone) => {
-                setEmail(e);
-                setPhoneLabel(phone);
-                setStep(1);
-              }}
-            />
-          </StepMotion>
-        )}
-        {step === 1 && (
-          <StepMotion stepKey="email">
-            <EmailVerifyStep email={email} onVerified={() => setStep(2)} onAlreadyVerified={() => setStep(2)} />
-          </StepMotion>
-        )}
-        {step === 2 && (
-          <StepMotion stepKey="phone">
-            <PhoneVerifyStep
-              email={email}
-              phoneLabel={phoneLabel}
-              autoSend
-              onVerified={(auth) => {
-                completed.current = true;
-                signIn(auth, "/dashboard");
-              }}
-            />
-          </StepMotion>
-        )}
-      </AnimatePresence>
+      <AutoHeight>
+        <AnimatePresence mode="wait" initial={false}>
+          {step === 0 && (
+            <StepMotion stepKey="details">
+              <DetailsStep
+                onDone={(e, phone) => {
+                  setEmail(e);
+                  setPhoneLabel(phone);
+                  setStep(1);
+                }}
+              />
+            </StepMotion>
+          )}
+          {step === 1 && (
+            <StepMotion stepKey="email">
+              <EmailVerifyStep email={email} onVerified={() => setStep(2)} onAlreadyVerified={() => setStep(2)} />
+            </StepMotion>
+          )}
+          {step === 2 && (
+            <StepMotion stepKey="phone">
+              <PhoneVerifyStep
+                email={email}
+                phoneLabel={phoneLabel}
+                autoSend
+                onVerified={(auth) => {
+                  completed.current = true;
+                  signIn(auth, "/dashboard");
+                }}
+              />
+            </StepMotion>
+          )}
+        </AnimatePresence>
+      </AutoHeight>
     </>
   );
 }

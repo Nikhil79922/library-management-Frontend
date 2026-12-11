@@ -18,6 +18,7 @@ import { Badge, EmptyState, Lines } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/spinner";
 import { BookCover } from "@/components/book/book-cover";
 import { CopiesMeter } from "@/components/book/book-bits";
+import { CoverTarget } from "@/components/motion/cover-morph";
 import { Borrow } from "@/components/member/borrow";
 import { Ledger } from "@/components/member/section";
 
@@ -93,18 +94,19 @@ function BookView({ book }: { book: BookResponse }) {
       </Link>
 
       <div className={detailGrid}>
-        {/* Unveiled with a backwards fill only: once it's done the clip goes, and the cover's shadow shows. */}
-        <div className="w-52 animate-[unveil_1300ms_cubic-bezier(0.16,1,0.3,1)_100ms_backwards] sm:w-64 md:w-full">
-          <div className="md:sticky md:top-28">
-            <BookCover
-              title={book.title}
-              author={book.author}
-              genre={book.genreName}
-              seed={`${book.title}|${book.isbn}`}
-              coverImageUrl={book.coverImageUrl}
-              priority
-              className={book.active ? undefined : "saturate-50"}
-            />
+        <div className="w-52 sm:w-64 md:w-full">
+          <div className="md:sticky md:top-[calc(var(--header)+2.5rem)]">
+            <CoverTarget bookId={book.id}>
+              <BookCover
+                title={book.title}
+                author={book.author}
+                genre={book.genreName}
+                seed={`${book.title}|${book.isbn}`}
+                coverImageUrl={book.coverImageUrl}
+                priority
+                className={book.active ? undefined : "saturate-50"}
+              />
+            </CoverTarget>
           </div>
         </div>
 

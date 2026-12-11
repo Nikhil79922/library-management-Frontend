@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PageTransition } from "@/components/motion/page-transition";
 import { Genres } from "./genres";
 
 export const metadata: Metadata = { title: "Genres" };
@@ -14,8 +15,10 @@ export const instant = false;
 
 export default function GenresPage() {
   return (
-    <Suspense>
-      <Genres />
-    </Suspense>
+    <PageTransition>
+      <Suspense>
+        <Genres />
+      </Suspense>
+    </PageTransition>
   );
 }

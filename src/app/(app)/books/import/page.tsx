@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageTransition } from "@/components/motion/page-transition";
 import { StaffOnly } from "@/components/shell/staff-only";
 import { BulkImport } from "./bulk-import";
 
@@ -14,8 +15,10 @@ export const instant = false;
 
 export default function ImportPage() {
   return (
-    <StaffOnly>
-      <BulkImport />
-    </StaffOnly>
+    <PageTransition>
+      <StaffOnly>
+        <BulkImport />
+      </StaffOnly>
+    </PageTransition>
   );
 }

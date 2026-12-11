@@ -49,11 +49,11 @@ export function PageHeader({
   children?: React.ReactNode;
 }) {
   return (
-    <header className="relative mb-8 pb-7 sm:mb-10 sm:pb-9">
+    <header className="relative mb-8 pb-7 sm:mb-10 sm:pb-9 short:mb-6 short:pb-5">
       {children}
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
         <div className="min-w-0">
-          <h1 className="font-display text-[2.75rem] leading-[1] text-ink wrap-break-word sm:text-6xl lg:text-[5.25rem]">
+          <h1 className="font-display text-[2.75rem] leading-[1] text-ink wrap-break-word sm:text-6xl short:text-[2.75rem] lg:text-[5.25rem]">
             <Lines lines={[title]} />
           </h1>
           {description && (

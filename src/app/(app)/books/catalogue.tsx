@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
@@ -10,6 +10,7 @@ import { errorMessage } from "@/lib/api/client";
 import type { BookSearchParams } from "@/lib/api/types";
 import { queryKeys, useDebounced, useGenreOptions } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
+import { scrollToTopOf } from "@/lib/scroll";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
@@ -61,6 +62,7 @@ export function Catalogue() {
   const [query, setQuery] = useState(params.get("q") ?? "");
   const debouncedQuery = useDebounced(query.trim(), 350);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const listTop = useRef<HTMLDivElement>(null);
 
   const page = Math.max(0, (num(params.get("page")) ?? 1) - 1);
   const sort = SORTS.some((s) => s.value === params.get("sort")) ? params.get("sort")! : "title,asc";
@@ -160,12 +162,12 @@ export function Catalogue() {
       {/* The filter column needs room: below xl it moves into a dialog. */}
       <div className="grid gap-16 xl:grid-cols-[14rem_minmax(0,1fr)]">
         <aside className="hidden xl:block" aria-label="Filters">
-          <div className="sticky top-26">
+          <div className="sticky top-[calc(var(--header)+2rem)]">
             <FilterPanel key={panelKey} {...panelProps} />
           </div>
         </aside>
 
-        <div className="min-w-0">
+        <div ref={listTop} className="min-w-0">
           {/* Toolbar: search on its own row on phones, then Filters + Sort sharing the next row. */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
             <div className="relative min-w-0 flex-1">
@@ -183,7 +185,7 @@ export function Catalogue() {
               />
             </div>
             <div className="flex min-w-0 items-center gap-2">
-              <Button variant="secondary" className="h-11 flex-1 sm:flex-none xl:hidden" onClick={() => setFiltersOpen(true)}>
+              <Button variant="secondary" className="h-11 shrink-0 xl:hidden" onClick={() => setFiltersOpen(true)}>
                 <SlidersHorizontal className="size-4" /> Filters
                 {chips.length > 0 && (
                   <span className="rounded-full bg-accent px-1.5 text-xs text-on-accent tnum">{chips.length}</span>
@@ -304,8 +306,8 @@ export function Catalogue() {
               </BookGrid>
             ) : (
               <BookList>
-                {result.data.content.map((b) => (
-                  <BookRow key={b.id} book={b} />
+                {result.data.content.map((b, i) => (
+                  <BookRow key={b.id} book={b} index={i} />
                 ))}
               </BookList>
             )}
@@ -319,7 +321,7 @@ export function Catalogue() {
                 noun={["book", "books"]}
                 onPageChange={(p) => {
                   update({ page: p === 0 ? null : String(p + 1) }, false);
-                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  scrollToTopOf(listTop.current);
                 }}
               />
             )}
@@ -426,7 +428,7 @@ function FilterPanel({
         </label>
       </fieldset>
 
-      <div className={cn(stickySubmit && "sticky bottom-0 -mb-1 border-t border-rule bg-surface pb-1 pt-4")}>
+      <div className={cn(stickySubmit && "sticky -bottom-5 -mx-5 -mb-5 border-t border-rule bg-surface px-5 pb-5 pt-4 sm:-mx-6 sm:px-6")}>
         <Button type="submit" variant={stickySubmit ? "primary" : "secondary"} className="w-full">
           Apply filters
         </Button>

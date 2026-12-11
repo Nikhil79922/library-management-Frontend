@@ -1,7 +1,7 @@
 import { bindingFor } from "@/lib/cover";
 import { cn } from "@/lib/utils";
 
-/** A single book spine, used on the landing shelf and in empty states. */
+/** A single book spine, for the not-found page. */
 export function BookSpine({
   title,
   author,

@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* Phones held sideways: hardly any height to spare. */
+@custom-variant short (@media (max-height: 500px));
 
 /*
   Donrifa: "the reading lamp". A dark library lit in antique gold. Dark is the house theme;
@@ -30,6 +32,16 @@
   --shadow-book: 0 1px 0 rgba(14, 13, 11, 0.08), 0 18px 34px -18px rgba(14, 13, 11, 0.5);
   --shadow-pop: 0 30px 70px -30px rgba(14, 13, 11, 0.5);
   color-scheme: light;
+}
+
+/* Height of the app's header, for whatever sticks below it. */
+:root {
+  --header: 4.5rem;
+}
+@media (max-height: 500px) {
+  :root {
+    --header: 3.5rem;
+  }
 }
 
 .dark {
@@ -115,10 +127,13 @@
   --animate-fade-out: fade-out 120ms cubic-bezier(0.4, 0, 1, 1) both;
   --animate-overlay-in: fade-in 200ms ease-out;
   --animate-overlay-out: fade-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
-  --animate-dialog-in: dialog-in 420ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-dialog-out: dialog-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
-  --animate-sheet-in: sheet-in 620ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-sheet-out: sheet-out 320ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-dialog-in: dialog-in 380ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-dialog-out: dialog-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+  /* Phones: dialogs are sheets that rise from the bottom edge, and drop back from wherever a drag left them. */
+  --animate-sheet-in: sheet-in 480ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-sheet-out: sheet-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-menu-page-in: menu-page-in 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-menu-page-out: menu-page-out 280ms cubic-bezier(0.4, 0, 1, 1) both;
   /* Menus scale from their trigger: pair with origin-(--radix-dropdown-menu-content-transform-origin). */
   --animate-menu-in: menu-in 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-menu-out: fade-out 100ms cubic-bezier(0.4, 0, 1, 1) both;
@@ -129,7 +144,7 @@
   --animate-line-up: line-up 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-rule-in: rule-in 1000ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-rise: rise 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  --animate-unveil: unveil 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-cover-in: cover-in 760ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   --animate-ticker: ticker 70s linear infinite;
 }
 
@@ -143,23 +158,30 @@
 }
 /* Dialogs are centred with margins, not translate(-50%), so these transforms stand alone. */
 @keyframes dialog-in {
-  from { opacity: 0; transform: translateY(28px); clip-path: inset(0 0 100% 0); }
-  40% { opacity: 1; }
-  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+  from { opacity: 0; transform: translateY(24px) scale(0.985); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes dialog-out {
   from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(6px) scale(0.985); }
+  to { opacity: 0; transform: translateY(8px) scale(0.985); }
 }
 @keyframes sheet-in {
-  from { clip-path: inset(0 0 100% 0); }
-  to { clip-path: inset(0 0 0 0); }
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 @keyframes sheet-out {
-  from { clip-path: inset(0 0 0 0); }
-  to { clip-path: inset(0 0 100% 0); }
+  from { transform: translateY(var(--drag, 0px)); }
+  to { transform: translateY(100%); }
 }
-/* Text rising out of a clipped line; hairlines drawing from the left; covers unveiling bottom-up. */
+@keyframes menu-page-in {
+  from { transform: translateY(-100%); }
+  to { transform: none; }
+}
+@keyframes menu-page-out {
+  from { transform: none; }
+  to { transform: translateY(-100%); }
+}
+/* Text rising out of a clipped line; hairlines drawing from the left; covers set down on the shelf. */
 @keyframes line-up {
   from { transform: translateY(112%); }
   to { transform: none; }
@@ -172,9 +194,29 @@
   from { opacity: 0; transform: translateY(22px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes unveil {
-  from { clip-path: inset(100% 0 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+@keyframes cover-in {
+  from { opacity: 0; transform: translateY(36px) scale(0.965); }
+  to { opacity: 1; transform: none; }
+}
+/* Opens a row to its natural height (pair with .open-line). */
+@keyframes grow {
+  from { grid-template-rows: 0fr; opacity: 0; }
+  to { grid-template-rows: 1fr; opacity: 1; }
+}
+@property --fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes strip-fade {
+  0% { --fade-l: 0px; --fade-r: 40px; }
+  12%, 88% { --fade-l: 40px; --fade-r: 40px; }
+  100% { --fade-l: 40px; --fade-r: 0px; }
 }
 @keyframes ticker {
   to { transform: translateX(-50%); }
@@ -200,6 +242,22 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Big monitors: the whole page scales up with the screen instead of sitting small in the middle of it. */
+  @media (min-width: 2000px) {
+    html {
+      font-size: clamp(16px, 0.8vw, 30px);
+    }
+  }
+  /* No double-tap zoom delay on controls; a touched control answers at once. */
+  a, button, label, select, summary, input {
+    touch-action: manipulation;
+  }
+  @media (hover: none) {
+    a:active, label:active {
+      opacity: 0.6;
+    }
   }
   body {
     background: var(--paper);
@@ -286,15 +344,31 @@
   html:not(.intro-seen, .intro-out) .hero .line-mask > span {
     animation-play-state: paused;
   }
-  /* Lamp light: darkness with a warm hole in it, centred on --lx/--ly (set by <Lamp>). */
-  .lamp::after {
-    content: "";
+  /*
+    Lamp light: darkness with a warm hole in its middle. It is twice the size of its box and only
+    ever moves by transform (set by <Lamp>), so the gradients are painted once and then just slide.
+  */
+  .lamp-light {
     position: absolute;
-    inset: 0;
+    inset: -50%;
     pointer-events: none;
+    will-change: transform;
     background:
-      radial-gradient(circle 22vmax at var(--lx) var(--ly), rgba(214, 170, 90, 0.2), transparent),
-      radial-gradient(circle 40vmax at var(--lx) var(--ly), rgba(10, 10, 9, 0.12), rgba(10, 10, 9, 0.72) 55%, rgba(10, 10, 9, 0.95));
+      radial-gradient(circle 22vmax at center, rgba(214, 170, 90, 0.2), transparent),
+      radial-gradient(circle 40vmax at center, rgba(10, 10, 9, 0.12), rgba(10, 10, 9, 0.72) 55%, rgba(10, 10, 9, 0.95));
+  }
+  /* One shelf of the spine wall: a tile wider than its box, sliding by exactly one tile. Grows with the screen. */
+  .shelf {
+    --shelf: max(233px, 16vw);
+    width: calc(100% + var(--tile));
+    height: var(--shelf);
+    background-size: var(--tile) 100%;
+    background-repeat: repeat-x;
+    will-change: transform;
+    animation: shelf 120s linear infinite;
+  }
+  @keyframes shelf {
+    to { transform: translateX(calc(var(--tile) * -1)); }
   }
   /* Small engraved capitals for buttons, navigation and table heads. */
   .caps {
@@ -314,6 +388,49 @@
   .draw-link[aria-current="page"] {
     background-position: 0 100%;
     background-size: 100% 1px;
+  }
+  /* A line that opens to its own height, so an error message pushes the form down instead of jumping it. */
+  .open-line {
+    display: grid;
+    grid-template-rows: 1fr;
+    animation: grow 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .open-line > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+  /* Touch: small links get a 44px tap area without taking any more room. */
+  @media (pointer: coarse) {
+    .tap {
+      position: relative;
+    }
+    .tap::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      inset-block: min(0px, calc((100% - 44px) / 2));
+    }
+  }
+  /* A row of words that scrolls sideways: no scrollbar, and it fades where there is more to see. */
+  .scroll-strip {
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    scroll-behavior: smooth;
+  }
+  .scroll-strip::-webkit-scrollbar {
+    display: none;
+  }
+  @supports (animation-timeline: scroll()) {
+    .scroll-strip {
+      mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent);
+      animation: strip-fade linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+  /* A page Next.js kept alive and is showing again: no second entrance, it's just there. */
+  [data-restored] :is(.line-mask > span, .animate-rise, .animate-rule-in, .animate-cover-in, .skeleton) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
   }
   /* Content that arrives as it scrolls into view (native scroll timelines; visible where unsupported). */
   @supports (animation-timeline: view()) {
@@ -339,7 +456,111 @@
   }
 }
 
+/*
+  View transitions. React runs one whenever a navigation swaps pages inside the library: the old
+  page slips away, the new one settles in, a clicked cover travels to its place on the book's page,
+  and the header stays put. The overlay lets clicks through, so nothing waits for it.
+*/
+::view-transition {
+  pointer-events: none;
+}
+/* Only named things move; the rest of the screen is the live page. */
+::view-transition-old(root) {
+  display: none;
+}
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.page),
+::view-transition-new(.page),
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+::view-transition-group(.page) {
+  animation: none;
+}
+::view-transition-old(.page) {
+  animation: page-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(.page) {
+  animation: page-in 460ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+@keyframes page-out {
+  to { opacity: 0; transform: translateY(-10px); }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(18px); }
+}
+::view-transition-group(.cover) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.3, 0.9, 0.2, 1);
+  z-index: 10;
+}
+::view-transition-old(.cover),
+::view-transition-new(.cover) {
+  height: 100%;
+  width: 100%;
+}
+/* Same cover at two sizes: the new one takes over at once, or both sets of lettering show. */
+::view-transition-old(.cover) {
+  display: none;
+}
+::view-transition-new(.cover) {
+  animation: none;
+}
+/* Things that stay above the pages while they change. */
+::view-transition-group(site-header),
+::view-transition-group(.above) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-group(.above) {
+  z-index: 200;
+}
+::view-transition-image-pair(site-header) {
+  background: var(--paper);
+}
+::view-transition-old(site-header),
+::view-transition-old(.above) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(.above) {
+  animation: none;
+}
+
+[data-sonner-toaster] {
+  view-transition-name: toasts;
+  view-transition-class: above;
+}
+
+/* Changing theme: the new one opens as a circle from the switch (see ThemeToggle). */
+.theme-reveal::view-transition-old(root) {
+  display: block;
+  animation: none;
+  z-index: 1;
+}
+.theme-reveal::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-reveal 700ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.theme-reveal * {
+  view-transition-name: none !important;
+  transition: none !important;
+}
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--tx) var(--ty)); }
+  to { clip-path: circle(150vmax at var(--tx) var(--ty)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+  }
   .intro {
     display: none;
   }
@@ -354,6 +575,7 @@
   .line-mask > span,
   .reveal,
   .animate-ticker,
+  .shelf,
   .skeleton,
   .skeleton::after {
     animation: none !important;

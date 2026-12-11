@@ -51,13 +51,15 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <Lamp className="hero flex min-h-[max(100svh,36rem)] flex-col justify-end">
+        <Lamp className="hero flex min-h-[max(100svh,36rem)] short:min-h-[26rem] flex-col justify-end">
           <SpineWall rows={5} />
-          <div className={`${gutter} relative z-10 w-full pb-10 pt-32 sm:pb-14`}>
-            <h1 className="font-display text-[clamp(3.75rem,13.2vw,14rem)] leading-[0.86] tracking-[-0.035em] text-ink [text-shadow:0_4px_60px_rgba(0,0,0,.7)]">
+          {/* Shade behind the words; on phones they cover most of the wall. */}
+          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 z-[1] h-[88%] bg-linear-to-t from-[#0a0a09] via-[#0a0a09]/75 via-60% to-transparent sm:h-2/3 sm:via-[#0a0a09]/35" />
+          <div className={`${gutter} relative z-10 w-full pb-10 pt-32 sm:pb-14 short:pb-6 short:pt-20`}>
+            <h1 className="font-display text-[clamp(3.5rem,min(13.2vw,23svh),14rem)] leading-[0.86] tracking-[-0.035em] text-ink [text-shadow:0_4px_60px_rgba(0,0,0,.7)]">
               <Lines lines={["Every shelf,", <em key="b">one membership.</em>]} start={2} />
             </h1>
-            <div className="mt-8 flex flex-col gap-7 sm:mt-10 sm:flex-row sm:items-end sm:justify-between">
+            <div className="mt-8 flex flex-col gap-7 sm:mt-10 short:mt-5 sm:flex-row sm:items-end sm:justify-between">
               <p className="max-w-[44ch] text-lg leading-relaxed text-ink-soft [text-shadow:0_1px_20px_rgba(0,0,0,.9)]">
                 Join a plan, borrow from the whole catalogue, and keep your loans, renewals and fines in one place.
               </p>

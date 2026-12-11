@@ -6,7 +6,8 @@ import { BookCover } from "@/components/book/book-cover";
 /*
  * A loan, start to finish, as four full-screen panels bound in book cloth. Each wipes up over the
  * one before while the old panel's contents slide away. The section is a tall track with a sticky
- * stage (no scroll hijacking); GSAP only maps scroll position onto the wipe.
+ * stage (no scroll hijacking); GSAP only maps scroll position onto the wipe. The wipe is a panel
+ * moving up inside a clipping box moving the other way, so nothing is repainted as you scroll.
  */
 
 function Slip({ title = "Date due", rows, stamp }: { title?: string; rows: Array<[string, string]>; stamp?: string }) {
@@ -98,7 +99,8 @@ export function Chapters() {
           if (i === 0) return;
           const at = i - 1;
           const prev = panels[i - 1];
-          tl.fromTo(panel, { clipPath: "inset(100% 0% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", ease: "power2.inOut" }, at)
+          tl.fromTo(panel, { y: 0, yPercent: 100 }, { y: 0, yPercent: 0, ease: "power2.inOut" }, at)
+            .fromTo(panel.firstElementChild, { y: 0, yPercent: -100 }, { y: 0, yPercent: 0, ease: "power2.inOut" }, at)
             .fromTo(panel.querySelector("[data-art]"), { yPercent: 34, scale: 1.14 }, { yPercent: 0, scale: 1, ease: "power2.out" }, at)
             .fromTo(panel.querySelector("[data-title]"), { yPercent: 70 }, { yPercent: 0, ease: "power2.out" }, at)
             .to(prev.querySelector("[data-art]"), { yPercent: -22 }, at)
@@ -120,27 +122,31 @@ export function Chapters() {
           <article
             key={c.title}
             data-panel=""
-            className={`flex min-h-dvh flex-col justify-between gap-8 px-5 pb-10 pt-24 sm:px-10 sm:pb-14 lg:px-14 motion-safe:absolute motion-safe:inset-0 ${i > 0 ? "motion-safe:[clip-path:inset(100%_0_0_0)]" : ""}`}
-            style={{
-              backgroundColor: c.cloth,
-              backgroundImage:
-                "radial-gradient(120% 90% at 70% 20%, rgba(255,255,255,.10), transparent 55%, rgba(0,0,0,.45)), repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 1px, transparent 1px 3px)",
-            }}
+            className={`motion-safe:absolute motion-safe:inset-0 motion-safe:overflow-hidden motion-safe:will-change-transform ${i > 0 ? "motion-safe:[transform:translateY(100%)]" : ""}`}
           >
-            <div className="flex flex-1 items-center justify-center lg:justify-end lg:pr-[6vw]">
-              <div data-art="">{c.art}</div>
-            </div>
-            <div data-copy="" className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-              <h2 className="overflow-hidden pb-[0.12em] font-display text-[3.5rem] leading-[0.95] sm:text-8xl lg:text-[9.5rem]">
-                <span data-title="" className="block">
-                  {c.title}
-                </span>
-              </h2>
-              <p className="max-w-[38ch] text-lg leading-relaxed text-[#f4efe2]/85 lg:pb-5">{c.body}</p>
+            <div
+              className={`flex min-h-dvh flex-col justify-between gap-8 px-5 pb-10 pt-24 short:pb-5 short:pt-14 sm:px-10 sm:pb-14 lg:px-14 motion-safe:h-full motion-safe:min-h-0 motion-safe:will-change-transform ${i > 0 ? "motion-safe:[transform:translateY(-100%)]" : ""}`}
+              style={{
+                backgroundColor: c.cloth,
+                backgroundImage:
+                  "radial-gradient(120% 90% at 70% 20%, rgba(255,255,255,.10), transparent 55%, rgba(0,0,0,.45)), repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 1px, transparent 1px 3px)",
+              }}
+            >
+              <div className="flex min-h-0 flex-1 items-center justify-center short:absolute short:inset-y-0 short:right-[4vw] lg:justify-end lg:pr-[6vw]">
+                <div data-art="" className="short:[zoom:0.6]">{c.art}</div>
+              </div>
+              <div data-copy="" className="relative z-10 mt-auto flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+                <h2 className="overflow-hidden pb-[0.12em] font-display text-[3.5rem] leading-[0.95] sm:text-8xl short:text-6xl lg:text-[9.5rem]">
+                  <span data-title="" className="block">
+                    {c.title}
+                  </span>
+                </h2>
+                <p className="max-w-[38ch] text-lg short:text-base leading-relaxed text-[#f4efe2]/85 lg:pb-5">{c.body}</p>
+              </div>
             </div>
           </article>
         ))}
-        <div aria-hidden="true" className="absolute left-5 top-24 hidden items-center gap-4 text-sm tnum motion-safe:flex sm:left-10 lg:left-14">
+        <div aria-hidden="true" className="absolute left-5 top-24 hidden short:top-6 items-center gap-4 text-sm tnum motion-safe:flex sm:left-10 lg:left-14">
           <span>
             <span data-count="">1</span> / {CHAPTERS.length}
           </span>

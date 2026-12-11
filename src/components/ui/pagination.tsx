@@ -23,7 +23,7 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
 }
 
 // 36px on mouse, 44px on touch screens.
-const pageButton = "inline-flex h-9 min-w-9 items-center justify-center rounded-md pointer-coarse:h-11 pointer-coarse:min-w-11";
+const pageButton = "inline-flex h-9 min-w-9 items-center justify-center rounded-md transition-[background-color,color,opacity,scale] duration-200 active:scale-90 pointer-coarse:h-11 pointer-coarse:min-w-11";
 
 /**
  * Sized by its own width (container queries): the numbered window needs about 450px on touch screens,

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PageTransition } from "@/components/motion/page-transition";
 import { PageHeader } from "@/components/ui/misc";
 import { StaffOnly } from "@/components/shell/staff-only";
 import { BookForm } from "@/components/book/book-form";
@@ -15,9 +16,11 @@ export const instant = false;
 
 export default function NewBookPage() {
   return (
-    <StaffOnly>
-      <PageHeader title="Add a book" description="Fields are required unless marked optional." />
-      <BookForm />
-    </StaffOnly>
+    <PageTransition>
+      <StaffOnly>
+        <PageHeader title="Add a book" description="Fields are required unless marked optional." />
+        <BookForm />
+      </StaffOnly>
+    </PageTransition>
   );
 }

@@ -29,11 +29,14 @@ const columns = (withMember: boolean) =>
 
 export function LoanList({
   query,
+  scope,
   withMember,
   empty,
   onPageChange,
 }: {
   query: UseQueryResult<PageResponse<BookLoan>>;
+  /** See Listing. */
+  scope?: string;
   /** Show who has the book. Off on a member's own page. */
   withMember?: boolean;
   empty: { title: string; description?: React.ReactNode; action?: React.ReactNode };
@@ -50,6 +53,7 @@ export function LoanList({
     <>
       <Listing
         query={query}
+        scope={scope}
         noun={["loan", "loans"]}
         empty={empty}
         onPageChange={onPageChange}
@@ -111,7 +115,7 @@ function LoanRow({
     <div className="py-4.5">
       <div className={cn("relative", grid)}>
         <div className="min-w-0 pr-32 md:pr-0">
-          <Link href={`/books/${loan.bookId}`} className="group inline-block max-w-full font-display text-xl leading-snug text-ink wrap-break-word">
+          <Link href={`/books/${loan.bookId}`} className="tap group inline-block max-w-full font-display text-xl leading-snug text-ink wrap-break-word">
             <span className="draw-link">{title}</span>
           </Link>
           {book && <p className="truncate text-sm text-muted">{book.author}</p>}
@@ -149,9 +153,9 @@ function LoanRow({
           aria-controls={open ? detailsId : undefined}
           aria-label={`Details of ${title}`}
           onClick={() => setOpen((o) => !o)}
-          className="caps absolute bottom-0 right-0 inline-flex h-9 items-center justify-center gap-1.5 text-muted transition-colors hover:text-ink pointer-coarse:h-11 md:static md:col-start-[-2] md:size-9 md:pointer-coarse:size-11"
+          className="caps absolute bottom-0 right-0 inline-flex h-9 items-center justify-center gap-1.5 max-[430px]:min-w-9 max-[430px]:pointer-coarse:min-w-11 text-muted transition-colors hover:text-ink pointer-coarse:h-11 md:static md:col-start-[-2] md:size-9 md:pointer-coarse:size-11"
         >
-          <span className="md:sr-only">Details</span>
+          <span className="max-[430px]:sr-only md:sr-only">Details</span>
           <ChevronDown className={cn("size-4 transition-transform duration-300", open && "rotate-180")} aria-hidden="true" />
         </button>
       </div>

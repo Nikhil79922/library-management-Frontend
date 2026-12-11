@@ -3,10 +3,15 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
+/** `.lamp-light` is twice the size of its box and hangs from the middle, so half its own width is the whole box. */
+const place = (x: number, y: number) => `translate3d(${((x - 0.5) * 50).toFixed(3)}%, ${((y - 0.5) * 50).toFixed(3)}%, 0)`;
+
 /**
  * The reading lamp: a pool of warm light over whatever is inside, everything else in the dark.
  * It follows the pointer with a little inertia; with no pointer (touch, or before the first move)
  * it wanders slowly on its own. Under reduced motion it stays put.
+ *
+ * The light is one pre-painted layer that only moves by transform, so following the pointer never repaints.
  */
 export function Lamp({
   children,
@@ -19,11 +24,13 @@ export function Lamp({
   rest?: [number, number];
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const light = useRef<HTMLSpanElement>(null);
   const [rx, ry] = rest;
 
   useEffect(() => {
     const el = box.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const lit = light.current;
+    if (!el || !lit || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     let x = rx;
     let y = ry;
@@ -35,8 +42,7 @@ export function Lamp({
       const [tx, ty] = target ?? [rx + Math.sin(t / 2600) * 0.16, ry + Math.cos(t / 3400) * 0.14];
       x += (tx - x) * 0.07;
       y += (ty - y) * 0.07;
-      el.style.setProperty("--lx", `${(x * 100).toFixed(2)}%`);
-      el.style.setProperty("--ly", `${(y * 100).toFixed(2)}%`);
+      lit.style.transform = place(x, y);
       raf = visible ? requestAnimationFrame(tick) : 0;
     };
     const onMove = (e: PointerEvent) => {
@@ -64,12 +70,9 @@ export function Lamp({
   }, [rx, ry]);
 
   return (
-    <div
-      ref={box}
-      className={cn("lamp relative overflow-hidden bg-[#0a0a09]", className)}
-      style={{ "--lx": `${rx * 100}%`, "--ly": `${ry * 100}%` } as React.CSSProperties}
-    >
+    <div ref={box} className={cn("relative overflow-hidden bg-[#0a0a09]", className)}>
       {children}
+      <span ref={light} aria-hidden="true" className="lamp-light" style={{ transform: place(rx, ry) }} />
     </div>
   );
 }

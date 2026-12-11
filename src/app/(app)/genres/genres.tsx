@@ -199,7 +199,7 @@ function GenreRow({ node, canManage, onEdit, onAddChild, onConfirm }: RowProps) 
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <Link
               href={`/books?genreId=${node.id}`}
-              className={cn("min-w-0 font-display text-ink wrap-break-word hover:text-accent", "transition-colors", node.depth === 0 ? "text-[2rem] leading-none sm:text-5xl" : "text-[1.375rem] leading-tight sm:text-2xl")}
+              className={cn("tap min-w-0 font-display text-ink wrap-break-word hover:text-accent", "transition-colors", node.depth === 0 ? "text-[2rem] leading-none sm:text-5xl" : "text-[1.375rem] leading-tight sm:text-2xl")}
             >
               {node.name}
             </Link>

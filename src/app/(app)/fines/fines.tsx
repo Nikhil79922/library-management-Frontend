@@ -143,6 +143,7 @@ export function Fines() {
           />
           <Listing
             query={list}
+            scope={tab}
             noun={["fine", "fines"]}
             onPageChange={setPage}
             empty={EMPTY[tab]}

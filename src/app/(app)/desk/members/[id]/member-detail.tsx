@@ -339,7 +339,7 @@ function MemberLoans({ id }: { id: number }) {
       tab === "OVERDUE" ? loansApi.search({ userId: id, overdue: true }, q) : loansApi.forUser(id, tab === "all" ? undefined : tab, q),
     placeholderData: keepPreviousData,
   });
-  const goTo = (p: number) => list.goTo(p, { key: "loansPage", listId: "member-loans" });
+  const goTo = (p: number) => list.goTo(p, { key: "loansPage" });
   useClampPage(query.data, query.isPlaceholderData, page, goTo);
 
   return (
@@ -358,6 +358,7 @@ function MemberLoans({ id }: { id: number }) {
       </div>
       <LoanList
         query={query}
+        scope={tab}
         empty={
           tab === "all"
             ? { title: "Nothing borrowed yet", description: "Books they check out show up here." }
@@ -379,7 +380,7 @@ function MemberFines({ id }: { id: number }) {
     queryFn: () => finesApi.forUser(id, fineTabStatus(tab), q),
     placeholderData: keepPreviousData,
   });
-  const goTo = (p: number) => list.goTo(p, { key: "finesPage", listId: "member-fines" });
+  const goTo = (p: number) => list.goTo(p, { key: "finesPage" });
   useClampPage(query.data, query.isPlaceholderData, page, goTo);
 
   return (
@@ -398,6 +399,7 @@ function MemberFines({ id }: { id: number }) {
       </div>
       <FineList
         query={query}
+        scope={tab}
         empty={
           tab === "all"
             ? { title: "No fines", description: "They’ve never been fined." }

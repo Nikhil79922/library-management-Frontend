@@ -34,13 +34,8 @@ export function useListParams() {
     return Number.isInteger(n) && n > 1 ? n - 1 : 0;
   };
 
-  /** Go to a zero-based page and bring the top of the list back into view. */
-  const goTo = (target: number, { key = "page", listId }: { key?: string; listId?: string } = {}) => {
-    set({ [key]: target > 0 ? target + 1 : null });
-    const list = listId ? document.getElementById(listId) : null;
-    if (list) list.scrollIntoView({ block: "start" });
-    else window.scrollTo({ top: 0 });
-  };
+  /** Go to a zero-based page. Listing brings its own top back into view. */
+  const goTo = (target: number, { key = "page" }: { key?: string } = {}) => set({ [key]: target > 0 ? target + 1 : null });
 
   /** A positive whole number, or undefined for anything else the URL might hold. */
   const id = (key: string) => {

@@ -83,9 +83,12 @@ export function Field({ label, error, hint, optional, className, aside, children
         </p>
       )}
       {error && (
-        <p id={errorId} role="alert" className="text-xs font-medium text-danger">
-          {error}
-        </p>
+        // Takes a hint's place with a fade; otherwise opens its own line. The margin cancels the column gap, which would arrive all at once.
+        <div className={hint ? "animate-fade-in" : "-mt-1.5 open-line"}>
+          <p id={errorId} role="alert" className={cn("text-xs font-medium text-danger", !hint && "pt-1.5")}>
+            {error}
+          </p>
+        </div>
       )}
     </div>
   );
@@ -94,8 +97,10 @@ export function Field({ label, error, hint, optional, className, aside, children
 export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
-    <div role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
-      {message}
+    <div className="open-line">
+      <div role="alert" className="rounded-md border border-danger/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+        {message}
+      </div>
     </div>
   );
 }
@@ -137,7 +142,7 @@ export function Switch({
       >
         <span
           className={cn(
-            "inline-block size-4.5 rounded-full bg-surface shadow transition-transform duration-200",
+            "inline-block size-4.5 rounded-full bg-surface shadow transition-transform duration-300 ease-settle",
             checked ? "translate-x-[1.1rem]" : "translate-x-[0.15rem]",
           )}
         />
