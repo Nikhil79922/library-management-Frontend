@@ -106,8 +106,8 @@ describe("initials", () => {
 
 describe("maskEmail", () => {
   it("keeps the first two characters and the domain", () => {
-    expect(maskEmail("alice@folio.test")).toBe("al•••@folio.test");
-    expect(maskEmail("a@folio.test")).toBe("a•@folio.test");
+    expect(maskEmail("alice@donrifa.test")).toBe("al•••@donrifa.test");
+    expect(maskEmail("a@donrifa.test")).toBe("a•@donrifa.test");
   });
 
   it("returns non-addresses unchanged", () => {

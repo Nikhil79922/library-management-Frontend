@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { motion } from "motion/react";
 import { toast } from "sonner";
 import { ArchiveRestore, ArchiveX, ChevronLeft, Pencil, Trash2 } from "lucide-react";
 import { booksApi } from "@/lib/api/endpoints";
@@ -12,13 +11,15 @@ import { ApiError, errorMessage } from "@/lib/api/client";
 import type { BookResponse } from "@/lib/api/types";
 import { queryKeys, useBook } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
-import { formatDate, formatNumber, formatPrice } from "@/lib/utils";
+import { cn, formatDate, formatNumber, formatPrice } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Badge, EmptyState } from "@/components/ui/misc";
+import { Badge, EmptyState, Lines } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/spinner";
 import { BookCover } from "@/components/book/book-cover";
 import { CopiesMeter } from "@/components/book/book-bits";
+import { Borrow } from "@/components/member/borrow";
+import { Ledger } from "@/components/member/section";
 
 /** Small back link; on touch screens padding (offset by margins) gives it a 44px tap area. */
 export const backLink =
@@ -30,17 +31,17 @@ export function useBookId() {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-// The cover column widens only at xl: beside the app sidebar at lg, a 17rem cover left the record ~330px.
-const detailGrid = "grid gap-8 sm:gap-10 md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-16";
+const detailGrid = "grid gap-y-10 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-x-12 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-x-20 xl:grid-cols-[26rem_minmax(0,1fr)] xl:gap-x-28";
 
 export function BookDetailSkeleton() {
   return (
     <div className={detailGrid}>
-      <Skeleton className="mx-auto aspect-[2/3] w-48 sm:w-60 md:mx-0 md:w-full" />
-      <div className="space-y-4">
-        <Skeleton className="h-12 w-3/4" />
-        <Skeleton className="h-5 w-1/3" />
-        <Skeleton className="mt-8 h-32 w-full" />
+      <Skeleton className="aspect-[2/3] w-52 sm:w-64 md:w-full" />
+      <div className="space-y-5">
+        <Skeleton className="h-20 w-4/5" />
+        <Skeleton className="h-20 w-1/2" />
+        <Skeleton className="h-6 w-1/3" />
+        <Skeleton className="mt-12 h-32 w-full" />
       </div>
     </div>
   );
@@ -74,6 +75,13 @@ export function BookDetail() {
   return <BookView book={book.data} />;
 }
 
+/** Titles are set as large as their length allows. */
+function titleSize(title: string) {
+  if (title.length <= 16) return "text-[clamp(3rem,8.5vw,8rem)]";
+  if (title.length <= 38) return "text-[clamp(2.75rem,6.5vw,6rem)]";
+  return "text-[clamp(2.25rem,4.5vw,4.25rem)]";
+}
+
 function BookView({ book }: { book: BookResponse }) {
   const { canManage } = useSession();
   const out = book.totalCopies - book.availableCopies;
@@ -85,98 +93,93 @@ function BookView({ book }: { book: BookResponse }) {
       </Link>
 
       <div className={detailGrid}>
-        <motion.div
-          initial={{ opacity: 0, y: 12, rotate: -1.5 }}
-          animate={{ opacity: 1, y: 0, rotate: 0 }}
-          transition={{ type: "spring", stiffness: 200, damping: 22 }}
-          className="mx-auto w-48 sm:w-60 md:mx-0 md:w-full"
-        >
-          <BookCover
-            title={book.title}
-            author={book.author}
-            genre={book.genreName}
-            seed={`${book.title}|${book.isbn}`}
-            coverImageUrl={book.coverImageUrl}
-            priority
-            className={book.active ? undefined : "saturate-50"}
-          />
-        </motion.div>
+        {/* Unveiled with a backwards fill only: once it's done the clip goes, and the cover's shadow shows. */}
+        <div className="w-52 animate-[unveil_1300ms_cubic-bezier(0.16,1,0.3,1)_100ms_backwards] sm:w-64 md:w-full">
+          <div className="md:sticky md:top-28">
+            <BookCover
+              title={book.title}
+              author={book.author}
+              genre={book.genreName}
+              seed={`${book.title}|${book.isbn}`}
+              coverImageUrl={book.coverImageUrl}
+              priority
+              className={book.active ? undefined : "saturate-50"}
+            />
+          </div>
+        </div>
 
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/books?genreId=${book.genreId}`}
-              className="inline-flex max-w-full pointer-coarse:-my-2.5 pointer-coarse:py-2.5"
-            >
-              <Badge tone="green" className="truncate hover:border-green/50">{book.genreName}</Badge>
-            </Link>
-            {!book.active && <Badge tone="neutral">Withdrawn from the catalogue</Badge>}
-          </div>
-          <h1 className="mt-4 font-display text-[2.25rem] leading-[1.08] text-pretty text-ink wrap-break-word sm:text-4xl sm:leading-[1.05] xl:text-5xl">
-            {book.title}
+          {!book.active && (
+            <Badge tone="neutral" className="mb-5">
+              Withdrawn from the catalogue
+            </Badge>
+          )}
+          <h1 className={cn("font-display leading-[0.95] text-ink text-balance wrap-break-word", titleSize(book.title))}>
+            <Lines lines={[book.title]} />
           </h1>
-          <p className="mt-3 text-lg text-ink-soft wrap-break-word">
-            by{" "}
-            <Link href={`/books?author=${encodeURIComponent(book.author)}`} className="underline decoration-rule-strong underline-offset-4 hover:decoration-green pointer-coarse:py-2.5">
+          <p className="mt-6 animate-rise text-lg text-muted wrap-break-word [animation-delay:220ms] sm:text-xl">
+            <Link href={`/books?author=${encodeURIComponent(book.author)}`} className="draw-link py-2.5 text-ink hover:text-accent">
               {book.author}
+            </Link>
+            <span className="mr-2">, filed under</span>
+            <Link href={`/books?genreId=${book.genreId}`} className="draw-link py-2.5 text-ink hover:text-accent">
+              {book.genreName}
             </Link>
           </p>
 
-          <section className="mt-8 border-y border-rule py-5" aria-labelledby="availability-heading">
+          <section className="mt-10 border-y border-rule py-7 sm:mt-14" aria-labelledby="availability-heading">
             <h2 id="availability-heading" className="sr-only">
               Availability
             </h2>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="font-display text-3xl text-ink tnum">
-                  {book.availableCopies} <span className="text-xl text-muted">of {book.totalCopies}</span>
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  {book.availableCopies === 0
-                    ? "No copies on the shelf right now"
-                    : `${book.availableCopies === 1 ? "copy" : "copies"} on the shelf${out > 0 ? `, ${out} out` : ""}`}
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
+              <p className="text-muted">
+                <span className="mr-2 font-display text-3xl leading-none text-ink tnum">
+                  {book.availableCopies} of {book.totalCopies}
+                </span>
+                {book.totalCopies === 1 ? "copy" : "copies"} on the shelf{out > 0 ? `, ${out} out` : ""}
+              </p>
               <CopiesMeter available={book.availableCopies} total={book.totalCopies} className="max-w-[16rem]" />
             </div>
+            {!canManage && (
+              <div className="mt-6">
+                <Borrow book={book} />
+              </div>
+            )}
           </section>
 
-          <div className="mt-8 grid gap-10 xl:grid-cols-[minmax(0,1fr)_17rem]">
-            <section aria-labelledby="about-heading">
-              <h2 id="about-heading" className="font-display text-xl text-ink">
-                About this book
-              </h2>
-              <p className="mt-3 max-w-[65ch] whitespace-pre-line font-display text-[1.0625rem] leading-[1.7] text-ink-soft wrap-break-word sm:text-[1.125rem]">
-                {book.description}
-              </p>
-            </section>
+          <section aria-labelledby="about-heading" className="mt-12 sm:mt-16">
+            <h2 id="about-heading" className="sr-only">
+              About this book
+            </h2>
+            <p className="max-w-[62ch] whitespace-pre-line font-display text-[1.375rem] leading-[1.5] tracking-normal text-ink-soft wrap-break-word sm:text-[1.5rem]">
+              {book.description}
+            </p>
+          </section>
 
-            <section aria-labelledby="record-heading" className="rounded-lg border border-rule bg-surface">
-              <h2 id="record-heading" className="border-b border-rule px-4 py-3 text-sm font-medium text-ink">
-                Catalogue record
-              </h2>
-              <dl className="ruled px-4 text-sm">
-                {[
-                  ["ISBN", <span key="i" className="tnum">{book.isbn}</span>],
+          <section aria-labelledby="record-heading" className="mt-14 sm:mt-20">
+            <h2 id="record-heading" className="font-display text-3xl leading-none text-ink">
+              Catalogue record
+            </h2>
+            <div className="mt-6 grid xl:grid-cols-2 xl:gap-x-14">
+              <Ledger
+                rows={[
+                  ["ISBN", book.isbn],
                   ["Publisher", book.publisher || "—"],
                   ["Published", formatDate(book.publishedDate)],
                   ["Language", book.language],
-                  ["Pages", <span key="p" className="tnum">{formatNumber(book.pages)}</span>],
-                  ["Price", <span key="pr" className="tnum">{formatPrice(book.price)}</span>],
+                ]}
+              />
+              <Ledger
+                className="max-xl:border-t-0"
+                rows={[
+                  ["Pages", formatNumber(book.pages)],
+                  ["Price", formatPrice(book.price)],
                   ["Added", formatDate(book.createdAt)],
                   ["Updated", formatDate(book.updatedAt)],
-                ].map(([k, v]) => (
-                  <div key={k as string} className="flex h-10 items-center justify-between gap-4">
-                    <dt className="shrink-0 text-muted">{k}</dt>
-                    {/* One ruled line per field, so long values truncate; the title shows them in full. */}
-                    <dd className="min-w-0 truncate text-right text-ink" title={typeof v === "string" ? v : undefined}>
-                      {v}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          </div>
+                ]}
+              />
+            </div>
+          </section>
 
           {canManage && <StaffActions book={book} />}
         </div>
@@ -222,11 +225,11 @@ function StaffActions({ book }: { book: BookResponse }) {
   });
 
   return (
-    <section className="mt-12 border-t border-rule pt-6" aria-labelledby="staff-heading">
-      <h2 id="staff-heading" className="text-sm font-medium text-ink">
+    <section className="mt-14 sm:mt-20" aria-labelledby="staff-heading">
+      <h2 id="staff-heading" className="font-display text-3xl leading-none text-ink">
         Manage this book
       </h2>
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div className="mt-6 flex flex-wrap gap-2">
         <ButtonLink href={`/books/${book.id}/edit`} variant="secondary">
           <Pencil className="size-4" /> Edit details
         </ButtonLink>

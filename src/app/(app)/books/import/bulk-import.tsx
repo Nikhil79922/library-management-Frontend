@@ -73,7 +73,7 @@ export function BulkImport() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "folio-books-template.csv";
+    a.download = "donrifa-books-template.csv";
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -137,9 +137,9 @@ export function BulkImport() {
               const f = e.dataTransfer.files[0];
               if (f) void readFile(f);
             }}
-            className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-rule-strong bg-surface/60 px-4 py-8 text-center transition-colors hover:border-green/50 sm:px-6 sm:py-10"
+            className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-rule-strong bg-surface/60 px-4 py-8 text-center transition-colors hover:border-accent/50 sm:px-6 sm:py-10"
           >
-            <FileUp className="size-7 text-green" strokeWidth={1.5} aria-hidden="true" />
+            <FileUp className="size-7 text-accent" strokeWidth={1.5} aria-hidden="true" />
             <div>
               <p className="font-medium text-ink wrap-anywhere">{fileName ?? "Drop a .csv or .json file here"}</p>
               <p className="mt-1 text-sm text-muted">or paste rows below</p>
@@ -186,16 +186,16 @@ export function BulkImport() {
               <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <h2 className="mr-2 font-display text-xl text-ink">Check your rows</h2>
-                  <Badge tone="green">{validRows.length} ready</Badge>
+                  <Badge tone="accent">{validRows.length} ready</Badge>
                   {invalidCount > 0 && <Badge tone="danger">{invalidCount} need fixing</Badge>}
-                  {tooMany && <Badge tone="brass">Limit is {BULK_LIMIT} per import</Badge>}
+                  {tooMany && <Badge tone="warn">Limit is {BULK_LIMIT} per import</Badge>}
                 </div>
                 <div className="overflow-hidden rounded-lg border border-rule bg-surface">
                   <ul className="divide-y divide-rule">
                     {parsed.rows.map((r) => (
                       <li key={r.index} className="flex gap-3 px-3 py-3 sm:px-4">
                         {r.errors.length === 0 ? (
-                          <CircleCheck className="mt-0.5 size-4 shrink-0 text-green" aria-label="Ready" />
+                          <CircleCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Ready" />
                         ) : (
                           <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-label="Needs fixing" />
                         )}
@@ -269,7 +269,7 @@ export function BulkImport() {
                       onClick={() => navigator.clipboard?.writeText(g.code).then(() => toast.success(`Copied ${g.code}`))}
                       // Taller on touch, with a 2px ::after margin so the tap area reaches 44px without overlapping neighbours.
                       className={cn(
-                        "relative rounded border border-rule px-1.5 py-0.5 text-xs text-ink-soft tnum hover:border-green hover:text-green",
+                        "relative rounded border border-rule px-1.5 py-0.5 text-xs text-ink-soft tnum hover:border-accent hover:text-accent",
                         "pointer-coarse:min-h-10 pointer-coarse:px-2.5 pointer-coarse:text-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5",
                       )}
                     >

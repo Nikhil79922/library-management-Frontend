@@ -17,6 +17,15 @@ export const queryKeys = {
   genreList: (scope: "all" | "active") => ["genres", "list", scope] as const,
   genreSearch: (term: string) => ["genres", "search", term] as const,
   topGenres: ["genres", "top"] as const,
+
+  /** Everything about the signed-in member's borrowing. */
+  loans: ["loans"] as const,
+  fines: ["fines"] as const,
+  mySubscription: ["subscriptions", "me"] as const,
+  subscriptions: ["subscriptions"] as const,
+  plans: ["plans"] as const,
+  payments: ["payments"] as const,
+  users: ["users"] as const,
 };
 
 /**

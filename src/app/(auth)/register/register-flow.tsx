@@ -164,7 +164,7 @@ function DetailsStep({ onDone }: { onDone: (email: string, phoneLabel: string) =
             Started signing up earlier?{" "}
             <Link
               href={`/verify?email=${encodeURIComponent(existingEmail)}`}
-              className="font-medium text-green underline underline-offset-4"
+              className="font-medium text-accent underline underline-offset-4"
             >
               Finish verifying this email
             </Link>
@@ -183,7 +183,7 @@ function DetailsStep({ onDone }: { onDone: (email: string, phoneLabel: string) =
 
       <p className="mt-8 text-center text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-green underline-offset-4 hover:underline">
+        <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>

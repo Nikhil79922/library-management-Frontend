@@ -1,21 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { queryOptions, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
-import { booksApi, genresApi } from "@/lib/api/endpoints";
+import { allPages, booksApi, finesApi, genresApi, loansApi, subscriptionsApi } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/client";
 import type { BookResponse, GenreResponse, PageResponse } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/use-session";
 import { queryKeys, staleTimes } from "@/lib/query-config";
 
 export { queryKeys, staleTimes };
-
-/** Large enough to load a whole catalogue's genre tree in one request. */
-const GENRE_PAGE = { page: 0, size: 500, sort: "displayOrder,asc" };
-
-// Stable reference: TanStack Query re-runs `select` whenever the function identity changes.
-const selectContent = <T,>(page: PageResponse<T>) => page.content;
 
 /**
  * All genres for pickers and the genre tree.
@@ -26,10 +20,53 @@ export function useGenres(scope?: "all" | "active") {
   const resolved = scope ?? (canManage ? "all" : "active");
   return useQuery({
     queryKey: queryKeys.genreList(resolved),
-    queryFn: () => (resolved === "all" ? genresApi.all(GENRE_PAGE) : genresApi.active(GENRE_PAGE)),
-    select: selectContent<GenreResponse>,
+    queryFn: () => allPages((page, size) => genresApi[resolved]({ page, size, sort: "displayOrder,asc" })),
     enabled: status === "authenticated",
     staleTime: staleTimes.genres,
+  });
+}
+
+/* ---------------- Membership, loans, fines ---------------- */
+
+/** The member's active subscription, or null when they have none (the API answers 404). */
+export function useMySubscription() {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: queryKeys.mySubscription,
+    queryFn: () =>
+      subscriptionsApi.mine().catch((err) => {
+        if (err instanceof ApiError && err.status === 404) return null;
+        throw err;
+      }),
+    enabled: status === "authenticated",
+  });
+}
+
+export function useMyFineSummary() {
+  const { status } = useSession();
+  return useQuery({ queryKey: [...queryKeys.fines, "me", "summary"], queryFn: finesApi.mySummary, enabled: status === "authenticated" });
+}
+
+/** Loans still out. The status column may lag behind, so anything CHECKED_OUT or OVERDUE counts. */
+export function useMyOpenLoans() {
+  const { status } = useSession();
+  return useQuery({
+    queryKey: [...queryKeys.loans, "me", "open"],
+    queryFn: async () => {
+      const q = { page: 0, size: 50, sort: "dueDate,asc" };
+      const [out, late] = await Promise.all([loansApi.mine("CHECKED_OUT", q), loansApi.mine("OVERDUE", q)]);
+      return [...late.content, ...out.content];
+    },
+    enabled: status === "authenticated",
+  });
+}
+
+/** Loans carry only a bookId; this resolves the books behind a page of them, sharing the detail cache. */
+export function useBooksById(ids: number[]): Map<number, BookResponse> {
+  const unique = [...new Set(ids)];
+  return useQueries({
+    queries: unique.map((id) => bookQueryOptions(id)),
+    combine: (results) => new Map(results.flatMap((r) => (r.data ? [[r.data.id, r.data] as const] : []))),
   });
 }
 

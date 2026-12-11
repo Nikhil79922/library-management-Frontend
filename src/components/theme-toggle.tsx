@@ -27,7 +27,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     const next = !isDark();
     document.documentElement.classList.toggle("dark", next);
     try {
-      localStorage.setItem("folio-theme", next ? "dark" : "light");
+      localStorage.setItem("donrifa-theme", next ? "dark" : "light");
     } catch {
       /* private mode */
     }

@@ -66,7 +66,7 @@ export function VerifyFlow() {
               </Button>
               <p className="text-center text-sm text-muted">
                 Already verified?{" "}
-                <Link href="/login" className="font-medium text-green underline-offset-4 hover:underline">
+                <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
                   Sign in
                 </Link>
               </p>
@@ -75,7 +75,7 @@ export function VerifyFlow() {
         )}
         {step === 1 && (
           <StepMotion stepKey="email">
-            <EmailVerifyStep email={email} onVerified={() => setStep(2)} onAlreadyVerified={() => setStep(2)} />
+            <EmailVerifyStep email={email} justSent={false} onVerified={() => setStep(2)} onAlreadyVerified={() => setStep(2)} />
             <button
               type="button"
               onClick={() => setStep(2)}

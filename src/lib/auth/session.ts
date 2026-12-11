@@ -32,7 +32,7 @@ function emit() {
  * This flag holds no secret: it only records that this browser signed in and hasn't signed out
  * since, so a bootstrap refresh is worth trying. The cookie stays the source of truth.
  */
-export const SESSION_HINT_KEY = "folio-has-session";
+export const SESSION_HINT_KEY = "donrifa-has-session";
 
 export function hasSessionHint(): boolean {
   try {
@@ -126,9 +126,9 @@ export function syncSessionAcrossTabs(onSignedOutElsewhere?: () => void): () => 
   return () => window.removeEventListener("storage", onStorage);
 }
 
-/** Roles allowed to see catalogue-management UI. */
-export function canManageCatalogue(role: Role | undefined | null) {
-  return role === "ADMIN" || role === "LIBRARIAN";
+/** Every /api/admin/** endpoint requires ROLE_ADMIN, so only administrators see the desk and catalogue tools. */
+export function isAdmin(role: Role | undefined | null) {
+  return role === "ADMIN";
 }
 
 /* ---------- JWT helpers (display only, never trusted for security) ---------- */

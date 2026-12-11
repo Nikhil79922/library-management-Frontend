@@ -3,10 +3,11 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { coverPage } from "@/components/motion/curtain";
 import { authApi } from "@/lib/api/endpoints";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import type { AuthResponse } from "@/lib/api/types";
-import { canManageCatalogue, clearSession, markSignedOut, sessionStore, setSession } from "./session";
+import { isAdmin, clearSession, markSignedOut, sessionStore, setSession } from "./session";
 
 /**
  * sonner is loaded on demand (the Toaster mounts lazily in Providers and replays queued toasts),
@@ -17,14 +18,15 @@ const toast = () => import("sonner").then((m) => m.toast);
 export function useSession() {
   const state = useSyncExternalStore(sessionStore.subscribe, sessionStore.getSnapshot, sessionStore.getServerSnapshot);
   // Stable while the snapshot is unchanged, so it is safe in dependency arrays and memo props.
-  return useMemo(() => ({ ...state, canManage: canManageCatalogue(state.user?.role) }), [state]);
+  return useMemo(() => ({ ...state, canManage: isAdmin(state.user?.role) }), [state]);
 }
 
 export function useSignIn() {
   const router = useRouter();
   const queryClient = useQueryClient();
   return useCallback(
-    (auth: AuthResponse, next = "/dashboard") => {
+    async (auth: AuthResponse, next = "/dashboard") => {
+      await coverPage();
       queryClient.clear();
       setSession(auth);
       router.replace(next);
@@ -43,6 +45,7 @@ export function useSignOut() {
     } catch {
       /* Cookie is cleared server-side even on partial failure; always clear locally. */
     }
+    await coverPage();
     markSignedOut();
     clearSession();
     queryClient.clear();
@@ -53,6 +56,7 @@ export function useSignOut() {
   const signOutEverywhere = useCallback(async () => {
     try {
       const revoked = await authApi.logoutAll();
+      await coverPage();
       markSignedOut();
       clearSession();
       queryClient.clear();

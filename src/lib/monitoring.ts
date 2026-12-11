@@ -52,7 +52,7 @@ export interface ReportOptions {
   context?: Record<string, unknown>;
 }
 
-const PREFIX = "[folio:monitoring]";
+const PREFIX = "[donrifa:monitoring]";
 const MAX_BREADCRUMBS = 20;
 const MAX_TEXT = 2000;
 const DEDUPE_WINDOW_MS = 3000;

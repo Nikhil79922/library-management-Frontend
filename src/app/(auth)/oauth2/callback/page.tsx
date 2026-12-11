@@ -67,7 +67,7 @@ export default function OAuthCallbackPage() {
 
   return (
     <div className="flex flex-col items-center gap-4 py-10 text-center" role="status">
-      <Spinner className="size-6 text-green" />
+      <Spinner className="size-6 text-accent" />
       <p className="text-muted">Signing you in…</p>
     </div>
   );

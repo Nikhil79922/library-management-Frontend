@@ -7,8 +7,10 @@ import type { NextConfig } from "next";
  * this Next.js app so that:
  *  - the HttpOnly `refreshToken` cookie (scoped by the backend to `/api/auth`)
  *    is first-party to the frontend origin and is actually sent back;
- *  - the backend's CORS policy (`*` origin + credentials, which browsers reject)
- *    never comes into play.
+ *  - the browser sees one origin, so no CORS preflights are needed.
+ *
+ * The proxy forwards the browser's Origin header, and the backend only accepts its own
+ * `app.frontend.base-url`, so that property must match this site's URL exactly.
  */
 const backendUrl = (process.env.BACKEND_URL ?? "http://localhost:8081").replace(/\/+$/, "");
 

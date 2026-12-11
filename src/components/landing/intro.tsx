@@ -1,0 +1,92 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Mark } from "@/components/brand";
+
+const DURATION = 2100;
+
+/**
+ * Opening titles, once per browser session. The markup is in the server HTML so nothing flashes
+ * first; the boot script in the root layout hides it on repeat visits (html.intro-seen).
+ * Skippable by button, key press or scroll, and absent under reduced motion (see globals.css).
+ */
+export function Intro() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [gone, setGone] = useState(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const el = ref.current;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!el || root.classList.contains("intro-seen") || reduced) {
+      root.classList.add("intro-seen");
+      return;
+    }
+
+    let finished = false;
+    root.style.overflow = "hidden";
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      removeListeners();
+      root.style.overflow = "";
+      root.classList.add("intro-out"); // the headline starts rising as the titles lift
+      try {
+        sessionStorage.setItem("donrifa-intro", "1");
+      } catch {
+        /* storage blocked: it plays again next time */
+      }
+      const lift = el.animate(
+        [{ clipPath: "inset(0 0 0 0)" }, { clipPath: "inset(0 0 100% 0)" }],
+        { duration: 1000, easing: "cubic-bezier(0.76,0,0.24,1)", fill: "forwards" },
+      );
+      void lift.finished.then(() => {
+        root.classList.add("intro-seen");
+        setGone(true);
+      }, () => {});
+    };
+
+    const timer = setTimeout(finish, DURATION);
+    const onKey = (e: KeyboardEvent) => e.key !== "Tab" && finish();
+    const onClick = (e: Event) => (e.target as Element).closest("[data-skip]") && finish();
+    const removeListeners = () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", finish);
+      el.removeEventListener("click", onClick);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("wheel", finish, { passive: true });
+    el.addEventListener("click", onClick);
+
+    return () => {
+      clearTimeout(timer);
+      removeListeners();
+      root.style.overflow = "";
+    };
+  }, []);
+
+  if (gone) return null;
+
+  return (
+    <div ref={ref} className="intro fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#0a0a09] text-[#f2ede1]">
+      <div aria-hidden="true" className="flex flex-col items-center gap-6">
+        <Mark className="intro-mark size-14 sm:size-16" />
+        <p className="line-mask font-display text-6xl leading-none sm:text-8xl">
+          <span className="[animation-delay:500ms]">Donrifa</span>
+        </p>
+      </div>
+      <button
+        type="button"
+        data-skip=""
+        className="caps absolute bottom-12 right-5 h-10 rounded-full border border-[#413c34] px-5 transition-colors hover:border-[#d6b56c] hover:text-[#d6b56c] sm:right-10"
+      >
+        Skip
+      </button>
+      <span aria-hidden="true" className="absolute inset-x-5 bottom-7 h-px bg-[#272420] sm:inset-x-10">
+        <span className="intro-progress absolute inset-0 origin-left bg-[#d6b56c]" />
+      </span>
+    </div>
+  );
+}

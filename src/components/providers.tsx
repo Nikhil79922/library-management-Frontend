@@ -4,6 +4,8 @@ import { useEffect, useState, type ComponentType } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import type { ToasterProps } from "sonner";
+import { Curtain } from "@/components/motion/curtain";
+import { SmoothScroll } from "@/components/motion/smooth-scroll";
 import { ApiError, refreshSession } from "@/lib/api/client";
 import { clearSession, hasSessionHint, sessionStore, syncSessionAcrossTabs } from "@/lib/auth/session";
 import { applyQueryDefaults, staleTimes } from "@/lib/query-config";
@@ -14,7 +16,7 @@ const toasterOptions: ToasterProps = {
     classNames: {
       toast: "!bg-surface !text-ink !border !border-rule !shadow-pop !rounded-lg !font-sans",
       description: "!text-muted",
-      actionButton: "!bg-green !text-on-green",
+      actionButton: "!bg-accent !text-on-accent",
     },
   },
 };
@@ -87,6 +89,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
         {children}
+        <Curtain />
+        <SmoothScroll />
         <LazyToaster />
       </MotionConfig>
     </QueryClientProvider>

@@ -33,8 +33,8 @@ export function StepIndicator({ steps, current }: { steps: string[]; current: nu
             <span
               className={cn(
                 "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tnum transition-colors duration-300",
-                done && "border-green bg-green text-on-green",
-                active && "border-green text-green",
+                done && "border-accent bg-accent text-on-accent",
+                active && "border-accent text-accent",
                 !done && !active && "border-rule-strong text-muted",
               )}
             >
@@ -46,7 +46,7 @@ export function StepIndicator({ steps, current }: { steps: string[]; current: nu
               <span className="relative h-px flex-1 overflow-hidden bg-rule">
                 <span
                   className={cn(
-                    "absolute inset-0 origin-left bg-green transition-[scale] duration-500 ease-settle",
+                    "absolute inset-0 origin-left bg-accent transition-[scale] duration-500 ease-settle",
                     done ? "scale-x-100" : "scale-x-0",
                   )}
                 />
@@ -82,14 +82,42 @@ export function EmailVerifyStep({
   email,
   onVerified,
   onAlreadyVerified,
+  justSent = true,
 }: {
   email: string;
+  /** False when resuming later, so a new code can be requested straight away. */
+  justSent?: boolean;
   onVerified: (r: RegistrationResponse) => void;
   onAlreadyVerified: () => void;
 }) {
   const [otp, setOtp] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const cooldown = useCooldown(30);
+  const [sending, setSending] = useState(false);
+
+  // A code has just gone out when this step opens.
+  useEffect(() => {
+    if (justSent) cooldown.start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const resend = async () => {
+    setError(null);
+    setSending(true);
+    try {
+      await authApi.resendEmailOtp(email);
+      setOtp("");
+      cooldown.start();
+    } catch (err) {
+      const msg = errorMessage(err);
+      if (/already verified/i.test(msg)) return onAlreadyVerified();
+      setError(msg);
+    } finally {
+      setSending(false);
+    }
+  };
 
   const verifying = useRef(false);
 
@@ -121,7 +149,7 @@ export function EmailVerifyStep({
       }}
     >
       <div>
-        <h2 className="font-display text-2xl text-ink">Check your email</h2>
+        <h2 className="font-display text-4xl leading-tight text-ink">Check your email</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           We sent a 6-digit code to <span className="font-medium text-ink">{maskEmail(email)}</span>. It expires after 5
           minutes, and you have 3 tries.
@@ -132,10 +160,7 @@ export function EmailVerifyStep({
       <Button type="submit" size="lg" className="w-full" loading={busy}>
         Verify email
       </Button>
-      <p className="text-xs leading-relaxed text-muted">
-        Code expired or used up? The library service can&rsquo;t send a new email code yet. Ask a library administrator
-        to confirm your email, then come back here to verify your phone.
-      </p>
+      <ResendButton onClick={resend} sending={sending} left={cooldown.left} busy={busy} />
     </form>
   );
 }
@@ -215,7 +240,7 @@ export function PhoneVerifyStep({
       }}
     >
       <div>
-        <h2 className="font-display text-2xl text-ink">Confirm your phone</h2>
+        <h2 className="font-display text-4xl leading-tight text-ink">Confirm your phone</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           {sending && !sent
             ? "Sending a code…"
@@ -227,16 +252,22 @@ export function PhoneVerifyStep({
       <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!sent}>
         Verify and finish
       </Button>
-      <div className="text-right text-sm">
-        <button
-          type="button"
-          onClick={send}
-          disabled={cooldown.left > 0 || sending || busy}
-          className="font-medium text-green underline-offset-4 hover:underline disabled:text-muted disabled:no-underline tnum"
-        >
-          {sending ? "Sending…" : cooldown.left > 0 ? `Send again in ${cooldown.left}s` : "Send a new code"}
-        </button>
-      </div>
+      <ResendButton onClick={send} sending={sending} left={cooldown.left} busy={busy} />
     </form>
+  );
+}
+
+function ResendButton({ onClick, sending, left, busy }: { onClick: () => void; sending: boolean; left: number; busy: boolean }) {
+  return (
+    <div className="text-right text-sm">
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={left > 0 || sending || busy}
+        className="inline-flex items-center text-accent underline-offset-4 hover:underline disabled:text-muted disabled:no-underline pointer-coarse:min-h-11 tnum"
+      >
+        {sending ? "Sending…" : left > 0 ? `Send again in ${left}s` : "Send a new code"}
+      </button>
+    </div>
   );
 }

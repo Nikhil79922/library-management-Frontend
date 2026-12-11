@@ -72,7 +72,7 @@ export function ResetPasswordForm() {
   if (done) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <CircleCheck className="mb-5 size-9 text-green" strokeWidth={1.5} aria-hidden="true" />
+        <CircleCheck className="mb-5 size-9 text-accent" strokeWidth={1.5} aria-hidden="true" />
         <AuthHeading
           title="Password changed"
           description="Your new password is set, and you've been signed out of all devices. Your email is now confirmed too."
@@ -106,7 +106,7 @@ export function ResetPasswordForm() {
         {linkProblem && (
           <p className="-mt-2 text-sm text-muted">
             Links expire after a while.{" "}
-            <Link href="/forgot-password" className="font-medium text-green underline underline-offset-4">
+            <Link href="/forgot-password" className="font-medium text-accent underline underline-offset-4">
               Request a new link
             </Link>
           </p>

@@ -1,24 +1,65 @@
 import { api, apiRequest } from "./client";
 import type {
   AuthResponse,
+  BookLoan,
   BookResponse,
   BookSearchParams,
   CreateBookRequest,
+  CreateFinePaymentRequest,
+  CreateLoanRequest,
+  Fine,
+  FineStatus,
+  FineSummary,
   GenreRequest,
   GenreResponse,
+  LoanSearchParams,
+  LoanStatus,
   LoginRequest,
+  MarkLostRequest,
   PageResponse,
+  Payment,
+  PaymentGateway,
+  PaymentOrder,
+  PaymentVerificationResult,
+  PaymentVerifyRequest,
   RegisterPhoneRequest,
   RegisterRequest,
   RegistrationResponse,
+  ReturnLoanRequest,
+  Subscription,
+  SubscriptionPlan,
+  SubscriptionPlanRequest,
   UpdateBookRequest,
+  UserListItem,
+  UserResponse,
 } from "./types";
+
+export interface PageQuery {
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
+/** The backend clamps every page to 100 rows (PaginationConfig). */
+export const MAX_PAGE_SIZE = 100;
+
+/** Read every page of a listing, for pickers and trees that need the whole set. */
+export async function allPages<T>(load: (page: number, size: number) => Promise<PageResponse<T>>): Promise<T[]> {
+  const first = await load(0, MAX_PAGE_SIZE);
+  const rest = await Promise.all(Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => load(i + 1, MAX_PAGE_SIZE)));
+  return [first, ...rest].flatMap((p) => p.content);
+}
 
 /* ---------------- /api/auth ---------------- */
 
 export const authApi = {
   signup: (body: RegisterRequest) =>
     api<RegistrationResponse>("/auth/signup", { method: "POST", body, auth: false }),
+  resendEmailOtp: (email: string) =>
+    apiRequest<null>("/auth/otp/email/resend", { method: "POST", body: { email }, auth: false }),
+  /** Sends whichever code (email or phone) is still missing, and says which one that was. */
+  resumeRegistration: (body: LoginRequest) =>
+    api<RegistrationResponse>("/auth/registration/resume", { method: "POST", body, auth: false }),
   verifyEmailOtp: (email: string, otp: string) =>
     api<RegistrationResponse>("/auth/otp/email/verify", { method: "POST", body: { email, otp }, auth: false }),
   sendPhoneOtp: (email: string) =>
@@ -55,6 +96,7 @@ export const authApi = {
    * admins too: `/api/admin/auth/logout` would never receive the cookie.
    */
   logout: () => apiRequest<null>("/auth/logout", { method: "POST", auth: false }),
+  profile: () => api<UserResponse>("/auth/profile"),
   logoutAll: () => api<number>("/auth/logout-all", { method: "POST" }),
 };
 
@@ -79,12 +121,6 @@ export const BULK_LIMIT = 20;
 
 /* ---------------- /api/genres ---------------- */
 
-interface PageQuery {
-  page?: number;
-  size?: number;
-  sort?: string;
-}
-
 export const genresApi = {
   all: (q: PageQuery = {}) => api<PageResponse<GenreResponse>>("/genres", { query: { ...q } }),
   active: (q: PageQuery = {}) => api<PageResponse<GenreResponse>>("/genres/active", { query: { ...q } }),
@@ -97,4 +133,84 @@ export const genresApi = {
   update: (id: number, body: GenreRequest) => api<GenreResponse>(`/admin/genres/${id}`, { method: "PUT", body }),
   deactivate: (id: number) => apiRequest<null>(`/admin/genres/${id}`, { method: "DELETE" }),
   hardDelete: (id: number) => apiRequest<null>(`/admin/genres/${id}/hard`, { method: "DELETE" }),
+};
+
+/* ---------------- Loans ---------------- */
+
+export const loansApi = {
+  mine: (status: LoanStatus | undefined, q: PageQuery = {}) =>
+    api<PageResponse<BookLoan>>("/book-loans/me", { query: { status, ...q } }),
+  checkOut: (body: CreateLoanRequest) => api<BookLoan>("/book-loans", { method: "POST", body }),
+  renew: (id: number) => api<BookLoan>(`/book-loans/${id}/renew`, { method: "PATCH" }),
+
+  search: (params: LoanSearchParams, q: PageQuery = {}) =>
+    api<PageResponse<BookLoan>>("/admin/book-loans/search", { query: { ...params, ...q } }),
+  overdue: (q: PageQuery = {}) => api<PageResponse<BookLoan>>("/admin/book-loans/overdue", { query: { ...q } }),
+  forUser: (userId: number, status: LoanStatus | undefined, q: PageQuery = {}) =>
+    api<PageResponse<BookLoan>>(`/admin/book-loans/users/${userId}`, { query: { status, ...q } }),
+  checkOutFor: (userId: number, body: CreateLoanRequest) =>
+    api<BookLoan>(`/admin/book-loans/users/${userId}`, { method: "POST", body }),
+  checkIn: (id: number, body: ReturnLoanRequest) => api<BookLoan>(`/admin/book-loans/${id}/return`, { method: "PATCH", body }),
+  markLost: (id: number, body: MarkLostRequest) => api<BookLoan>(`/admin/book-loans/${id}/lost`, { method: "PATCH", body }),
+};
+
+/* ---------------- Fines ---------------- */
+
+export const finesApi = {
+  mine: (status: FineStatus | undefined, q: PageQuery = {}) => api<PageResponse<Fine>>("/fines/me", { query: { status, ...q } }),
+  mySummary: () => api<FineSummary>("/fines/me/summary"),
+  pay: (body: CreateFinePaymentRequest) => api<PaymentOrder>("/fines/pay", { method: "POST", body }),
+
+  all: (status: FineStatus | undefined, q: PageQuery = {}) => api<PageResponse<Fine>>("/admin/fines", { query: { status, ...q } }),
+  forUser: (userId: number, status: FineStatus | undefined, q: PageQuery = {}) =>
+    api<PageResponse<Fine>>(`/admin/fines/users/${userId}`, { query: { status, ...q } }),
+  userSummary: (userId: number) => api<FineSummary>(`/admin/fines/users/${userId}/summary`),
+  forLoan: (loanId: number) => api<Fine[]>(`/admin/fines/loans/${loanId}`),
+  markPaid: (id: number) => api<Fine>(`/admin/fines/${id}/pay`, { method: "PATCH" }),
+  waive: (id: number) => api<Fine>(`/admin/fines/${id}/waive`, { method: "PATCH" }),
+};
+
+/* ---------------- Plans, subscriptions, payments ---------------- */
+
+export const plansApi = {
+  /** Public: no sign-in needed. */
+  available: () =>
+    api<PageResponse<SubscriptionPlan>>("/subscription-plans", {
+      query: { page: 0, size: MAX_PAGE_SIZE, sort: "displayOrder,asc" },
+      auth: false,
+    }),
+  all: (q: PageQuery = {}) => api<PageResponse<SubscriptionPlan>>("/admin/subscription-plans", { query: { ...q } }),
+  create: (body: SubscriptionPlanRequest) => api<SubscriptionPlan>("/admin/subscription-plans", { method: "POST", body }),
+  update: (id: number, body: SubscriptionPlanRequest) =>
+    api<SubscriptionPlan>(`/admin/subscription-plans/${id}`, { method: "PUT", body }),
+  remove: (id: number) => apiRequest<null>(`/admin/subscription-plans/${id}`, { method: "DELETE" }),
+};
+
+export const subscriptionsApi = {
+  /** 404 when the member has no active subscription. */
+  mine: () => api<Subscription>("/subscriptions/me"),
+  subscribe: (planId: number) => api<Subscription>("/subscriptions", { method: "POST", body: { planId } }),
+  cancel: (id: number, reason: string) => api<Subscription>(`/subscriptions/${id}/cancel`, { method: "POST", query: { reason } }),
+
+  all: (q: PageQuery = {}) => api<PageResponse<Subscription>>("/admin/subscriptions", { query: { ...q } }),
+  forUser: (userId: number) => api<Subscription>(`/admin/subscriptions/user/${userId}`),
+};
+
+export const paymentsApi = {
+  forSubscription: (subscriptionId: number, paymentGateway: PaymentGateway) =>
+    api<PaymentOrder>(`/payments/create/${subscriptionId}`, {
+      method: "POST",
+      body: { paymentType: "MEMBERSHIP", paymentGateway },
+    }),
+  verify: (body: PaymentVerifyRequest) => api<PaymentVerificationResult>("/payments/verify", { method: "POST", body }),
+  all: (q: PageQuery = {}) => api<PageResponse<Payment>>("/admin/payments", { query: { ...q } }),
+};
+
+/* ---------------- Users (admin) ---------------- */
+
+export const usersApi = {
+  list: (q: PageQuery = {}) => api<PageResponse<UserListItem>>("/admin/users/lists", { query: { ...q } }),
+  profile: (id: number) => api<UserResponse>(`/admin/users/profile/${id}`),
+  disable: (id: number) => apiRequest<null>(`/admin/users/${id}/disable`, { method: "PATCH" }),
+  enable: (id: number) => apiRequest<null>(`/admin/users/${id}/enable`, { method: "PATCH" }),
 };

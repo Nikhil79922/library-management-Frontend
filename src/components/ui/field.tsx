@@ -8,14 +8,14 @@ import { cn } from "@/lib/utils";
  * Date inputs: iOS centres the value and shows nothing when empty, so left-align it like other fields.
  */
 const control =
-  "w-full min-w-0 rounded-md border border-rule-strong bg-surface px-3 text-base text-ink placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 hover:border-ink-soft/60 focus:outline-none focus-visible:outline-none focus:border-green focus:ring-[3px] focus:ring-green/15 disabled:cursor-not-allowed disabled:bg-sunk disabled:text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15 pointer-fine:text-[0.9375rem] [&::-webkit-date-and-time-value]:text-left";
+  "w-full min-w-0 rounded-md border border-rule-strong bg-transparent px-3 text-base text-ink placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 hover:border-ink-soft/60 focus:outline-none focus-visible:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:cursor-not-allowed disabled:bg-sunk disabled:text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15 pointer-fine:text-[0.9375rem] [&>option]:bg-surface [&::-webkit-date-and-time-value]:text-left";
 const touchHeight = "pointer-coarse:min-h-11";
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-10", touchHeight, className)} {...props} />;
+  return <input ref={ref} className={cn(control, "h-11", touchHeight, className)} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
@@ -33,7 +33,7 @@ export const Select = forwardRef<
 >(function Select({ className, containerClassName, children, ...props }, ref) {
   return (
     <div className={cn("relative min-w-0", containerClassName)}>
-      <select ref={ref} className={cn(control, "h-10 appearance-none truncate pr-9", touchHeight, className)} {...props}>
+      <select ref={ref} className={cn(control, "h-11 appearance-none truncate pr-9", touchHeight, className)} {...props}>
         {children}
       </select>
       <svg
@@ -132,7 +132,7 @@ export function Switch({
         className={cn(
           // The track stays 24px tall; the ::after layer widens the tap area to 44px on touch screens.
           "relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors duration-200 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5",
-          checked ? "border-green bg-green" : "border-rule-strong bg-sunk",
+          checked ? "border-accent bg-accent" : "border-rule-strong bg-sunk",
         )}
       >
         <span

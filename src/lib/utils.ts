@@ -81,3 +81,41 @@ export function greeting(date = new Date()) {
   if (h < 18) return "Good afternoon";
   return "Good evening";
 }
+
+/** An amount in its own currency, e.g. "₹125" or "₹125.50". */
+export function formatMoney(amount: number | null | undefined, currency = "INR") {
+  if (amount === null || amount === undefined) return "—";
+  try {
+    return new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: Number.isInteger(Number(amount)) ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount}`;
+  }
+}
+
+const DAY_MS = 86_400_000;
+
+/** Whole days from now until a moment: 0 today, negative once past. Compares calendar days. */
+export function daysUntil(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const a = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const b = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((a - b) / DAY_MS);
+}
+
+export function plural(n: number, one: string, many = `${one}s`) {
+  return `${formatNumber(n)} ${n === 1 ? one : many}`;
+}
+
+/** "Due today", "Due in 3 days", "2 days late". */
+export function dueLabel(iso: string, now = new Date()) {
+  const days = daysUntil(iso, now);
+  if (new Date(iso) < now) return days === 0 ? "Due earlier today" : `${plural(-days, "day")} late`;
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  return `Due in ${plural(days, "day")}`;
+}

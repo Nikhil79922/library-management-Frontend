@@ -34,7 +34,7 @@ export default function AdminLoginPage() {
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
     try {
-      signIn(await authApi.adminLogin(values), "/dashboard");
+      await signIn(await authApi.adminLogin(values), "/dashboard");
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -43,11 +43,11 @@ export default function AdminLoginPage() {
   return (
     <>
       <RedirectIfSignedIn />
-      <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-green/25 bg-green-soft px-3 py-1 text-xs font-medium text-green">
+      <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
         <ShieldCheck className="size-3.5" aria-hidden="true" />
         Administrators only
       </div>
-      <AuthHeading title="Staff sign-in" description="Sign in with your administrator account to manage the catalogue." />
+      <AuthHeading title="The desk" description="Sign in with an administrator account to run the library." />
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <FormError message={error} />
         <Field label="Username or email" error={formState.errors.usernameOrEmail?.message}>
@@ -62,7 +62,7 @@ export default function AdminLoginPage() {
       </form>
       <p className="mt-8 text-center text-sm text-muted">
         Not staff?{" "}
-        <Link href="/login" className="font-medium text-green underline-offset-4 hover:underline">
+        <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
           Member sign-in
         </Link>
       </p>

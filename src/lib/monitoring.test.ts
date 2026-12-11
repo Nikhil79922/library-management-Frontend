@@ -27,7 +27,7 @@ describe("scrub", () => {
   });
 
   it("removes email addresses and standalone 6-digit codes", () => {
-    expect(scrub("No account for alice@folio.test")).toBe("No account for [email]");
+    expect(scrub("No account for alice@donrifa.test")).toBe("No account for [email]");
     expect(scrub("Code 123456 rejected")).toBe("Code [redacted-code] rejected");
   });
 
@@ -115,7 +115,7 @@ describe("reportError", () => {
     reportError(new Error("Invalid OTP 654321 for bob@x.io"), { source: "default" });
     expect(spy).toHaveBeenCalledTimes(1);
     const [prefix, report] = spy.mock.calls[0] as [string, ErrorReport];
-    expect(prefix).toBe("[folio:monitoring]");
+    expect(prefix).toBe("[donrifa:monitoring]");
     expect(report.message).toBe("Invalid OTP [redacted-code] for [email]");
   });
 

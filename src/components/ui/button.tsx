@@ -11,22 +11,24 @@ type Size = "sm" | "md" | "lg" | "icon";
   duration on release. Tailwind v4's scale-* sets the `scale` property, so that is what transitions.
 */
 const base =
-  "relative inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium select-none transition-[background-color,color,border-color,box-shadow,opacity,scale] duration-150 ease-out active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-55";
+  "group/btn relative isolate inline-flex items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full select-none caps transition-[color,border-color,opacity,scale] duration-300 ease-out active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-45 " +
+  // The fill: a disc-edged panel that rises from below on hover and keeps rising out of the top on leave.
+  "before:absolute before:inset-0 before:-z-10 before:origin-bottom before:scale-y-0 before:transition-[scale] before:duration-500 before:ease-[cubic-bezier(0.16,1,0.3,1)] hover:before:scale-y-100 focus-visible:before:scale-y-100";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-green text-on-green hover:bg-green-hover shadow-[inset_0_-1px_0_rgba(0,0,0,0.18)]",
-  secondary: "bg-surface text-ink border border-rule-strong hover:border-ink-soft hover:bg-sunk/40",
-  ghost: "text-ink-soft hover:text-ink hover:bg-sunk",
-  danger: "bg-danger text-white hover:brightness-110 dark:text-[#1a0b0a]",
-  "quiet-danger": "text-danger hover:bg-danger-soft",
+  primary: "bg-ink text-paper hover:text-on-accent focus-visible:text-on-accent before:bg-accent",
+  secondary: "border border-rule-strong text-ink hover:border-ink hover:text-paper focus-visible:text-paper before:bg-ink",
+  ghost: "text-ink-soft hover:text-ink before:bg-sunk",
+  danger: "bg-danger text-paper before:bg-black/20",
+  "quiet-danger": "text-danger before:bg-danger-soft",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm rounded-md pointer-coarse:h-11",
-  md: "h-10 px-4 text-sm rounded-md pointer-coarse:h-11",
+  sm: "h-9 px-4 pointer-coarse:h-11",
+  md: "h-10 px-5 pointer-coarse:h-11",
   // Wide buttons travel further for the same scale, so they press a little less.
-  lg: "h-12 px-6 text-base rounded-lg active:scale-[0.985]",
-  icon: "h-9 w-9 rounded-md active:scale-[0.92] pointer-coarse:size-11",
+  lg: "h-13 px-8 active:scale-[0.985]",
+  icon: "size-9 active:scale-[0.92] pointer-coarse:size-11",
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

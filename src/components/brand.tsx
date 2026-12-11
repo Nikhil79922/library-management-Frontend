@@ -2,22 +2,27 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /*
- * No "use client" here: the logo is static markup, so server-rendered pages (landing, auth
- * layout, not-found) ship it as HTML with no component JS. The theme toggle needs state and
- * lives in its own client module; it is re-exported so existing imports keep working.
+ * No "use client" here: the logo is static markup, so server-rendered pages ship it as HTML with
+ * no component JS. The theme toggle needs state and lives in its own client module.
  */
 export { ThemeToggle } from "./theme-toggle";
 
+/** An open book seen from above, under a lamp. */
+export function Mark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={cn("size-7", className)}>
+      <circle cx="16" cy="7" r="2.25" fill="var(--accent)" />
+      <path d="M16 13.5C13 11.6 8.6 10.9 3.5 11.4v14c5.1-.5 9.500.2 12.500 2.100 3-1.900 7.400-2.600 12.500-2.100v-14c-5.100-.5-9.500.2-12.500 2.100Z" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
+      <path d="M16 13.5v14" stroke="currentColor" strokeWidth="1.1" />
+    </svg>
+  );
+}
+
 export function Logo({ className, href = "/" }: { className?: string; href?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex items-center gap-2.5 text-ink", className)} aria-label="Folio home">
-      <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-        <rect x="3" y="4" width="5" height="18" rx="1" fill="var(--green)" />
-        <rect x="9.5" y="6" width="4" height="16" rx="1" fill="var(--brass)" />
-        <rect x="15" y="3.5" width="5" height="19" rx="1" transform="rotate(12 15 3.5)" fill="var(--ink)" />
-        <path d="M1.5 23h23" stroke="var(--ink)" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-      <span className="font-display text-[1.375rem] leading-none">Folio</span>
+    <Link href={href} className={cn("inline-flex items-center gap-2.5 text-ink", className)} aria-label="Donrifa home">
+      <Mark />
+      <span className="font-display text-[1.625rem] leading-none">Donrifa</span>
     </Link>
   );
 }

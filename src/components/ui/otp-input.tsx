@@ -94,7 +94,7 @@ export function OtpInput({
             }
           }}
           className={cn(
-            "h-13 w-full min-w-0 max-w-12 rounded-md border bg-surface text-center font-display text-2xl text-ink tnum transition-[border-color,box-shadow,transform] duration-150 focus:outline-none focus:border-green focus:ring-[3px] focus:ring-green/15",
+            "h-13 w-full min-w-0 max-w-12 rounded-md border bg-surface text-center font-display text-2xl text-ink tnum transition-[border-color,box-shadow,transform] duration-150 focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15",
             d ? "border-ink-soft/60" : "border-rule-strong",
             invalid && "border-danger focus:border-danger focus:ring-danger/15",
           )}

@@ -31,8 +31,8 @@ export function BookCover({ title, author, genre, seed, coverImageUrl, className
   return (
     <div
       className={cn(
-        "@container relative aspect-[2/3] w-full overflow-hidden rounded-[3px_6px_6px_3px] shadow-book",
-        interactive && "transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:rotate-[-0.6deg]",
+        "@container relative aspect-[2/3] w-full overflow-hidden rounded-[2px_4px_4px_2px] shadow-book",
+        interactive && "origin-left transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] [transform:perspective(900px)] group-hover:[transform:perspective(900px)_rotateY(-14deg)_translateY(-4px)]",
         className,
       )}
       style={{ backgroundColor: b.cloth, color: b.ink }}
@@ -121,7 +121,7 @@ function GeneratedFace({
         <p className="text-[6cqw] font-medium uppercase tracking-[0.14em] opacity-80 line-clamp-1">{author}</p>
         <div>
           <div className="mb-[4cqw] h-px w-[26cqw]" style={{ background: foil }} />
-          <p className={cn("font-display leading-[1.02]", long ? "text-[11cqw] line-clamp-5" : "text-[14cqw] line-clamp-4")}>
+          <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.02]", long ? "text-[11cqw] line-clamp-5" : "text-[14cqw] line-clamp-4")}>
             {title}
           </p>
           {genre && <p className="mt-[4cqw] text-[5.5cqw] italic opacity-75 font-display line-clamp-1">{genre}</p>}
@@ -135,7 +135,7 @@ function GeneratedFace({
       <div className="absolute inset-0 flex flex-col items-center px-[10cqw] pb-[9cqw] pt-[16cqw] text-center">
         {/* Pasted paper label */}
         <div className="w-full rounded-[2px] bg-[#f4f1e8] px-[6cqw] py-[7cqw] text-[#1d2420] shadow-[0_1px_2px_rgba(0,0,0,.25)]">
-          <p className={cn("font-display leading-[1.05]", long ? "text-[9.5cqw] line-clamp-5" : "text-[11.5cqw] line-clamp-4")}>
+          <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.05]", long ? "text-[9.5cqw] line-clamp-5" : "text-[11.5cqw] line-clamp-4")}>
             {title}
           </p>
           <div className="mx-auto my-[4cqw] h-px w-[18cqw] bg-[#1d2420]/40" />
@@ -148,7 +148,7 @@ function GeneratedFace({
 
   return (
     <div className="absolute inset-[6cqw] left-[11cqw] flex flex-col items-center border px-[6cqw] py-[9cqw] text-center" style={{ borderColor: `${foil}aa` }}>
-      <p className={cn("font-display leading-[1.06]", long ? "text-[10cqw] line-clamp-6" : "text-[12.5cqw] line-clamp-5")}>{title}</p>
+      <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.06]", long ? "text-[10cqw] line-clamp-6" : "text-[12.5cqw] line-clamp-5")}>{title}</p>
       <svg viewBox="0 0 40 8" className="my-[5cqw] w-[22cqw]" aria-hidden="true">
         <path d="M0 4h15M25 4h15" stroke={foil} strokeWidth="1" />
         <circle cx="20" cy="4" r="2" fill={foil} />
@@ -158,53 +158,6 @@ function GeneratedFace({
         <p className="mt-auto font-display text-[5.5cqw] italic line-clamp-1" style={{ color: foil }}>
           {genre}
         </p>
-      )}
-    </div>
-  );
-}
-
-/** A single book spine, used on the landing shelf and in empty states. */
-export function BookSpine({
-  title,
-  author,
-  seed,
-  height,
-  width,
-  className,
-}: {
-  title: string;
-  author?: string;
-  seed?: string;
-  height: number;
-  width: number;
-  className?: string;
-}) {
-  const b = bindingFor(seed ?? title);
-  return (
-    <div
-      className={cn("relative flex shrink-0 flex-col items-center justify-between overflow-hidden rounded-[2px] py-3", className)}
-      style={{
-        height,
-        width,
-        backgroundColor: b.cloth,
-        color: b.ink,
-        boxShadow: "inset 2px 0 0 rgba(255,255,255,.12), inset -3px 0 0 rgba(0,0,0,.18), 0 6px 14px -8px rgba(0,0,0,.5)",
-      }}
-      aria-hidden="true"
-    >
-      <span className="block h-px w-3/5" style={{ background: b.foil }} />
-      <span
-        className="font-display text-[15px] leading-none [writing-mode:vertical-rl] rotate-180 whitespace-nowrap overflow-hidden text-ellipsis max-h-[75%]"
-        title={title}
-      >
-        {title}
-      </span>
-      {author ? (
-        <span className="text-[9px] uppercase tracking-[0.14em] opacity-75 [writing-mode:vertical-rl] rotate-180 whitespace-nowrap">
-          {author.split(" ").slice(-1)[0]}
-        </span>
-      ) : (
-        <span className="block h-px w-3/5" style={{ background: b.foil }} />
       )}
     </div>
   );

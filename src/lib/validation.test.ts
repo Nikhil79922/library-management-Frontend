@@ -36,7 +36,7 @@ describe("otpSchema (@Pattern \\d{6})", () => {
 
 describe("emailSchema (@NotBlank @Email @Size(max=254))", () => {
   it("trims and accepts a normal address", () => {
-    expect(emailSchema.parse("  alice@folio.test ")).toBe("alice@folio.test");
+    expect(emailSchema.parse("  alice@donrifa.test ")).toBe("alice@donrifa.test");
   });
   it("requires a value", () => expect(firstError(emailSchema, "   ")).toBe("Email is required"));
   it("rejects malformed addresses", () => expect(firstError(emailSchema, "alice@")).toBe("Enter a valid email address"));
@@ -88,7 +88,7 @@ describe("registerSchema (RegisterRequest)", () => {
   const valid = {
     fullName: "Rui Costa",
     username: "rui_costa",
-    email: "rui@folio.test",
+    email: "rui@donrifa.test",
     password: "Readme@123",
     countryIso: "PT",
     phone: "912345678",

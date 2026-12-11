@@ -37,7 +37,7 @@ export default function ForgotPasswordPage() {
   if (sentTo) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <MailCheck className="mb-5 size-9 text-green" strokeWidth={1.5} aria-hidden="true" />
+        <MailCheck className="mb-5 size-9 text-accent" strokeWidth={1.5} aria-hidden="true" />
         <AuthHeading
           title="Check your inbox"
           description={
@@ -51,7 +51,7 @@ export default function ForgotPasswordPage() {
           <Button variant="secondary" onClick={() => setSentTo(null)}>
             Use a different email
           </Button>
-          <Link href="/login" className="text-center text-sm font-medium text-green underline-offset-4 hover:underline">
+          <Link href="/login" className="text-center text-sm font-medium text-accent underline-offset-4 hover:underline">
             Back to sign in
           </Link>
         </div>
@@ -73,7 +73,7 @@ export default function ForgotPasswordPage() {
       </form>
       <p className="mt-8 text-center text-sm text-muted">
         Remembered it?{" "}
-        <Link href="/login" className="font-medium text-green underline-offset-4 hover:underline">
+        <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>

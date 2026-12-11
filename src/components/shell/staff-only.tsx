@@ -4,15 +4,15 @@ import { useSession } from "@/lib/auth/use-session";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 
-/** Hides catalogue-management screens from members. */
+/** Hides the desk and catalogue-management screens from members (the API enforces it too). */
 export function StaffOnly({ children }: { children: React.ReactNode }) {
   const { canManage } = useSession();
   if (!canManage) {
     return (
       <EmptyState
         className="mt-10"
-        title="This page is for library staff"
-        description="Only administrators and librarians can change the catalogue. You can still browse every book."
+        title="This page is for administrators"
+        description="Your account can browse and borrow, but not run the desk."
         action={<ButtonLink href="/books">Browse the catalogue</ButtonLink>}
       />
     );

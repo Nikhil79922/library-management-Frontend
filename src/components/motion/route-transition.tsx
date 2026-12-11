@@ -4,15 +4,15 @@ import { Suspense, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 const KEYFRAMES: Keyframe[] = [
-  { opacity: 0, transform: "translateY(6px)" },
+  { opacity: 0, transform: "translateY(14px)" },
   { opacity: 1, transform: "none" },
 ];
-const TIMING: KeyframeAnimationOptions = { duration: 220, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+const TIMING: KeyframeAnimationOptions = { duration: 520, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
 
 /**
  * Lets each new page settle in when the pathname changes.
  *
- * - Never delays navigation: the new page is already committed; it only fades up 6px.
+ * - Never delays navigation: the new page is already committed; it only fades up.
  * - Nothing remounts: children are not keyed, so page state and the DOM are left alone
  *   (search-param changes such as catalogue filters don't animate at all).
  * - Opacity and transform only, run through the Web Animations API on the compositor, with

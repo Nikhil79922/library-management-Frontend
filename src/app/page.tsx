@@ -1,101 +1,146 @@
 import Link from "next/link";
-import { BookOpenText, FolderTree, KeyRound, Layers } from "lucide-react";
-import { Logo, ThemeToggle } from "@/components/brand";
+import { Logo } from "@/components/brand";
+import { Chapters } from "@/components/landing/chapters";
+import { Intro } from "@/components/landing/intro";
+import { LandingPlans } from "@/components/landing/plans";
+import { SpineWall } from "@/components/landing/spine-wall";
+import { Statement } from "@/components/landing/statement";
+import { Lamp } from "@/components/motion/lamp";
+import { RollingNumber } from "@/components/motion/rolling-number";
 import { ButtonLink } from "@/components/ui/button";
-import { Shelf } from "@/components/landing/shelf";
+import { Lines } from "@/components/ui/misc";
 
-const FEATURES = [
-  {
-    icon: BookOpenText,
-    title: "Find any book in seconds",
-    body: "Search by title, author, ISBN or publisher, then narrow by genre, language, price, page count or publication date.",
-  },
-  {
-    icon: Layers,
-    title: "Know what's on the shelf",
-    body: "Every title shows its total and available copies, so staff and members see availability at a glance.",
-  },
-  {
-    icon: FolderTree,
-    title: "Genres that nest",
-    body: "Organise the catalogue into genres and sub-genres, ordered the way your library arranges its rooms.",
-  },
-  {
-    icon: KeyRound,
-    title: "Sign in your way",
-    body: "Use a password, a one-time code by email or phone, or your Google account. Staff have a separate sign-in.",
-  },
+const gutter = "mx-auto max-w-[92rem] px-5 sm:px-10 lg:px-14";
+
+/** Public-domain works and the year each first appeared. */
+const TICKER = [
+  ["The Iliad", "c. 750 BC"], ["Meditations", "c. 180"], ["Don Quixote", "1605"], ["Candide", "1759"],
+  ["Frankenstein", "1818"], ["Jane Eyre", "1847"], ["Moby-Dick", "1851"], ["Walden", "1854"],
+  ["Middlemarch", "1871"], ["Anna Karenina", "1878"], ["Dracula", "1897"], ["Gitanjali", "1910"],
+];
+
+const FIGURES = [
+  { value: "50", unit: "days", label: "The longest you can keep a book" },
+  { value: "2", unit: "renewals", label: "On every loan, seven days each" },
+  { value: "500", unit: "rupees", label: "The most a late fine can reach" },
 ];
 
 export default function LandingPage() {
   return (
-    // overflow-x-clip (not hidden) keeps the shelf's right bleed from causing page scroll without making a scroll container.
-    <div className="min-h-dvh overflow-x-clip">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
-        <Logo />
-        <nav className="flex items-center gap-1 sm:gap-2">
-          <ThemeToggle />
-          <ButtonLink href="/login" variant="ghost" size="sm">
-            Sign in
-          </ButtonLink>
-          {/* On phones the hero's own call to action sits just below; the header keeps to sign-in. */}
-          <ButtonLink href="/register" size="sm" className="hidden sm:inline-flex">
-            Create account
-          </ButtonLink>
-        </nav>
+    <div className="dark overflow-x-clip bg-paper text-ink">
+      <noscript>
+        <style>{".intro{display:none!important}"}</style>
+      </noscript>
+      <Intro />
+
+      <header className="absolute inset-x-0 top-0 z-20">
+        <div className={`${gutter} flex h-20 items-center justify-between gap-4`}>
+          <Logo />
+          <nav aria-label="Main" className="flex items-center gap-2 sm:gap-3">
+            <a href="#membership" className="caps draw-link hidden px-1 py-1 sm:mr-4 sm:inline-block">
+              Membership
+            </a>
+            <ButtonLink href="/login" variant="ghost">
+              Sign in
+            </ButtonLink>
+            <ButtonLink href="/register" variant="secondary" className="hidden sm:inline-flex">
+              Join
+            </ButtonLink>
+          </nav>
+        </div>
       </header>
 
       <main>
-        {/* minmax(0, …) tracks: without them the shelf's intrinsic width widens the single mobile column and clips the copy. */}
-        <section className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-end gap-12 px-5 pb-16 pt-8 sm:px-8 sm:pb-20 md:pt-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-8 lg:pb-28 sm:[@media(max-height:32rem)]:pt-8">
-          <div className="min-w-0 max-w-xl">
-            <h1 className="font-display text-[2.5rem] leading-[1.04] text-balance text-ink min-[400px]:text-[2.75rem] sm:text-6xl sm:leading-[1.02] lg:text-[3.5rem] xl:text-[4.25rem] sm:[@media(max-height:32rem)]:text-5xl">
-              Your library&rsquo;s catalogue, kept in order.
+        <Lamp className="hero flex min-h-[max(100svh,36rem)] flex-col justify-end">
+          <SpineWall rows={5} />
+          <div className={`${gutter} relative z-10 w-full pb-10 pt-32 sm:pb-14`}>
+            <h1 className="font-display text-[clamp(3.75rem,13.2vw,14rem)] leading-[0.86] tracking-[-0.035em] text-ink [text-shadow:0_4px_60px_rgba(0,0,0,.7)]">
+              <Lines lines={["Every shelf,", <em key="b">one membership.</em>]} start={2} />
             </h1>
-            <p className="mt-5 max-w-[46ch] text-[1.0625rem] leading-relaxed text-ink-soft sm:mt-6 sm:text-lg">
-              Folio is where your library keeps its books and genres. Members can see what&rsquo;s available, and staff
-              can keep the catalogue accurate.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center gap-3 sm:mt-9">
-              <ButtonLink href="/register" size="lg">
-                Create your account
-              </ButtonLink>
-              <ButtonLink href="/login" variant="secondary" size="lg">
-                Sign in
-              </ButtonLink>
+            <div className="mt-8 flex flex-col gap-7 sm:mt-10 sm:flex-row sm:items-end sm:justify-between">
+              <p className="max-w-[44ch] text-lg leading-relaxed text-ink-soft [text-shadow:0_1px_20px_rgba(0,0,0,.9)]">
+                Join a plan, borrow from the whole catalogue, and keep your loans, renewals and fines in one place.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <ButtonLink href="/register" size="lg">
+                  Become a member
+                </ButtonLink>
+                <ButtonLink href="/login" variant="secondary" size="lg">
+                  Sign in
+                </ButtonLink>
+              </div>
             </div>
           </div>
-          {/* Bleeds off the right edge: below lg it runs to the viewport edge and the shelf clips its own spines;
-              from lg it keeps its natural width, overhanging the column into the page margin (clipped by the root). */}
-          <div className="relative -mr-5 min-w-0 sm:-mr-8 lg:mr-0 lg:w-max">
-            <Shelf />
-          </div>
-        </section>
+        </Lamp>
 
-        <section className="border-t border-rule bg-surface/60">
-          <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-10 px-5 py-14 sm:px-8 sm:py-16 md:grid-cols-2 lg:py-20">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="flex gap-4">
-                <f.icon className="mt-1 size-5 shrink-0 text-green" strokeWidth={1.75} aria-hidden="true" />
-                <div className="min-w-0">
-                  <h2 className="font-display text-xl text-ink">{f.title}</h2>
-                  <p className="mt-1.5 max-w-[52ch] leading-relaxed text-muted">{f.body}</p>
-                </div>
-              </div>
+        <div aria-hidden="true" className="overflow-hidden border-y border-rule py-4">
+          <div className="flex w-max animate-ticker">
+            {[0, 1].map((k) => (
+              <ul key={k} className="flex">
+                {TICKER.map(([title, year]) => (
+                  <li key={title} className="flex items-baseline gap-3 px-8 whitespace-nowrap">
+                    <span className="font-display text-2xl italic text-ink">{title}</span>
+                    <span className="text-sm text-muted tnum">{year}</span>
+                  </li>
+                ))}
+              </ul>
             ))}
           </div>
-        </section>
-      </main>
+        </div>
 
-      <footer className="mx-auto flex max-w-6xl flex-col items-start gap-1 px-5 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-8">
-        <p>Folio library catalogue</p>
-        <Link
-          href="/admin/login"
-          className="inline-flex items-center underline-offset-4 hover:text-ink hover:underline pointer-coarse:min-h-11"
-        >
-          Staff sign-in
-        </Link>
-      </footer>
+        <section className="light bg-paper py-28 sm:py-44">
+          <div className={gutter}>
+            <Statement />
+          </div>
+        </section>
+
+        <Chapters />
+
+        <section className="light bg-paper py-24 sm:py-40">
+          <div className={gutter}>
+            <h2 className="reveal max-w-[16ch] font-display text-5xl leading-none text-ink sm:text-7xl">The rules fit on a bookmark.</h2>
+            <dl className="mt-16 grid border-t border-rule-strong sm:mt-24 sm:grid-cols-3">
+              {FIGURES.map((f) => (
+                <div
+                  key={f.unit}
+                  className="flex flex-col-reverse justify-end gap-5 border-b border-rule-strong py-8 sm:border-b-0 sm:px-8 sm:py-10 sm:first:pl-0 sm:[&+&]:border-l"
+                >
+                  <dt className="max-w-[24ch] text-lg text-muted">{f.label}</dt>
+                  <dd className="flex items-baseline gap-3 text-ink">
+                    <RollingNumber value={f.value} className="font-display text-[6.5rem] lg:text-[9rem]" />
+                    <span className="font-display text-2xl italic lg:text-3xl">{f.unit}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section id="membership" className="scroll-mt-8 py-24 sm:py-40">
+          <div className={gutter}>
+            <h2 className="reveal mb-14 font-display text-6xl leading-[0.9] text-ink sm:mb-20 sm:text-9xl">Membership</h2>
+            <LandingPlans />
+          </div>
+        </section>
+
+        <Lamp className="border-t border-rule" rest={[0.3, 0.5]}>
+          <SpineWall rows={3} />
+          <div className={`${gutter} relative z-10 flex flex-col justify-between gap-24 pb-8 pt-28 sm:pt-44`}>
+            <Link
+              href="/register"
+              className="w-fit font-display text-[clamp(4.5rem,17vw,17rem)] leading-[0.85] tracking-[-0.035em] text-ink transition-colors duration-500 [text-shadow:0_4px_60px_rgba(0,0,0,.7)] hover:text-accent"
+            >
+              Come <em>in.</em>
+            </Link>
+            <footer className="flex flex-col gap-2 border-t border-rule-strong pt-6 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
+              <p>Donrifa library</p>
+              <Link href="/admin/login" className="draw-link inline-flex w-fit items-center pointer-coarse:min-h-11">
+                Staff sign-in
+              </Link>
+            </footer>
+          </div>
+        </Lamp>
+      </main>
     </div>
   );
 }

@@ -6,10 +6,9 @@ import { usePathname, useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { motion } from "motion/react";
-import { BookPlus, FileUp, FolderTree, LayoutGrid, Library, LogOut, Menu, UserRound, X } from "lucide-react";
-import { Logo, ThemeToggle } from "@/components/brand";
+import { LogOut, UserRound, X } from "lucide-react";
+import { Logo, Mark, ThemeToggle } from "@/components/brand";
 import { RouteTransition } from "@/components/motion/route-transition";
-import { Spinner } from "@/components/ui/spinner";
 import { useSession, useSignOut } from "@/lib/auth/use-session";
 import { wasSignedOutOnPurpose } from "@/lib/auth/session";
 import { cn, initials } from "@/lib/utils";
@@ -17,86 +16,64 @@ import { cn, initials } from "@/lib/utils";
 interface NavItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  exact?: boolean;
 }
 
-const MAIN_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Overview", icon: LayoutGrid, exact: true },
-  { href: "/books", label: "Catalogue", icon: Library },
-  { href: "/genres", label: "Genres", icon: FolderTree },
+const MEMBER_NAV: NavItem[] = [
+  { href: "/dashboard", label: "Overview" },
+  { href: "/books", label: "Catalogue" },
+  { href: "/genres", label: "Genres" },
+  { href: "/loans", label: "Loans" },
+  { href: "/fines", label: "Fines" },
+  { href: "/membership", label: "Membership" },
 ];
 
-const STAFF_NAV: NavItem[] = [
-  { href: "/books/new", label: "Add a book", icon: BookPlus, exact: true },
-  { href: "/books/import", label: "Import books", icon: FileUp, exact: true },
+const ADMIN_NAV: NavItem[] = [
+  { href: "/dashboard", label: "Overview" },
+  { href: "/books", label: "Catalogue" },
+  { href: "/genres", label: "Genres" },
+  { href: "/desk/members", label: "Members" },
+  { href: "/desk/loans", label: "Loans" },
+  { href: "/desk/fines", label: "Fines" },
+  { href: "/desk/plans", label: "Plans" },
+  { href: "/desk/subscriptions", label: "Subscriptions" },
+  { href: "/desk/payments", label: "Payments" },
 ];
 
-function isActive(pathname: string | null, item: NavItem) {
-  if (!pathname) return false;
-  if (item.exact) return pathname === item.href;
-  if (item.href === "/books") return pathname.startsWith("/books") && !STAFF_NAV.some((s) => pathname === s.href);
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
-}
+const isActive = (pathname: string | null, href: string) => !!pathname && (pathname === href || pathname.startsWith(`${href}/`));
 
-/**
- * Shown only while a click is waiting on an unprefetched route (prefetched routes skip the pending
- * state). The target lights up after 100ms so instant navigations never flash it.
- */
+/** Brightens while a click waits on a route that wasn't prefetched; held back 100ms so quick ones never flash it. */
 function PendingHint() {
   const { pending } = useLinkStatus();
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "absolute inset-0 rounded-md bg-green-soft transition-opacity",
-        pending ? "animate-pulse opacity-60 delay-100 duration-200" : "opacity-0 duration-150",
-      )}
+      className={cn("absolute inset-x-0 bottom-0 h-px origin-left bg-accent transition-transform duration-700", pending ? "scale-x-100 delay-100" : "scale-x-0")}
     />
   );
 }
 
-function NavList({
-  items,
-  onNavigate,
-  pathname,
-  inDrawer,
-}: {
-  items: NavItem[];
-  onNavigate?: () => void;
-  pathname: string | null;
-  inDrawer?: boolean;
-}) {
+function TopNavLinks({ items, pathname }: { items: NavItem[]; pathname: string | null }) {
   return (
-    <ul className="space-y-0.5">
+    <ul className="flex items-stretch gap-6 2xl:gap-9">
       {items.map((item) => {
-        const active = isActive(pathname, item);
+        const active = isActive(pathname, item.href);
         return (
-          <li key={item.href}>
+          <li key={item.href} className="flex">
             <Link
               href={item.href}
-              onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex h-10 items-center gap-3 rounded-md px-3 pointer-coarse:h-11 text-[0.9375rem] transition-colors",
-                active ? "font-medium text-ink" : "text-ink-soft hover:bg-sunk hover:text-ink",
-              )}
+              className={cn("caps relative flex items-center transition-colors duration-300", active ? "text-ink" : "text-muted hover:text-ink")}
             >
-              {!active && <PendingHint />}
-              {active &&
-                (inDrawer ? (
-                  // The drawer closes as soon as a link is tapped, so its indicator doesn't travel. It also must not
-                  // share a layoutId with the (display:none) desktop sidebar, or it flies in from that element.
-                  <span className="absolute inset-0 rounded-md bg-green-soft" />
-                ) : (
-                  <motion.span
-                    layoutId="nav-active"
-                    className="absolute inset-0 rounded-md bg-green-soft"
-                    transition={{ type: "spring", stiffness: 520, damping: 42, mass: 0.9 }}
-                  />
-                ))}
-              <item.icon className={cn("relative size-4.5", active ? "text-green" : "text-muted")} />
-              <span className="relative">{item.label}</span>
+              {item.label}
+              {active ? (
+                <motion.span
+                  layoutId="nav-active"
+                  className="absolute inset-x-0 bottom-0 h-px bg-accent"
+                  transition={{ type: "spring", stiffness: 380, damping: 38 }}
+                />
+              ) : (
+                <PendingHint />
+              )}
             </Link>
           </li>
         );
@@ -106,73 +83,52 @@ function NavList({
 }
 
 /** usePathname suspends under dynamic routes with Cache Components, so it sits in its own Suspense leaf. */
-function ActiveNav({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-  return <NavContent pathname={pathname} onNavigate={onNavigate} />;
-}
-
-function NavContent({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
-  const { canManage } = useSession();
-  const inDrawer = onNavigate !== undefined;
+function TopNav({ items, className }: { items: NavItem[]; className?: string }) {
   return (
-    <nav aria-label="Main" className="space-y-7">
-      <NavList items={MAIN_NAV} pathname={pathname} onNavigate={onNavigate} inDrawer={inDrawer} />
-      {canManage && (
-        <div>
-          <p className="mb-2 px-3 text-xs font-medium text-muted">Catalogue tools</p>
-          <NavList items={STAFF_NAV} pathname={pathname} onNavigate={onNavigate} inDrawer={inDrawer} />
-        </div>
-      )}
+    <nav aria-label="Main" className={cn("hidden self-stretch", className)}>
+      <Suspense fallback={<TopNavLinks items={items} pathname={null} />}>
+        <ActiveTopNav items={items} />
+      </Suspense>
     </nav>
   );
 }
 
-function Navigation({ onNavigate }: { onNavigate?: () => void }) {
-  return (
-    <Suspense fallback={<NavContent pathname={null} onNavigate={onNavigate} />}>
-      <ActiveNav onNavigate={onNavigate} />
-    </Suspense>
-  );
+function ActiveTopNav({ items }: { items: NavItem[] }) {
+  return <TopNavLinks items={items} pathname={usePathname()} />;
 }
+
+const menuItem =
+  "flex h-10 pointer-coarse:h-11 cursor-pointer items-center gap-2.5 px-3 text-sm text-ink-soft outline-none data-[highlighted]:bg-sunk data-[highlighted]:text-ink";
 
 function UserMenu() {
   const { user } = useSession();
   const { signOut } = useSignOut();
   if (!user) return null;
   return (
-    <Dropdown.Root>
-      <Dropdown.Trigger className="flex w-full items-center gap-3 rounded-md p-2 text-left transition-colors hover:bg-sunk data-[state=open]:bg-sunk">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink font-display text-sm text-paper">
-          {initials(user.fullName) || "?"}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-ink">{user.fullName}</span>
-          <span className="block truncate text-xs text-muted">
-            {user.role === "USER" ? "Member" : user.role === "ADMIN" ? "Administrator" : "Librarian"}
-          </span>
-        </span>
+    <Dropdown.Root modal={false}>
+      <Dropdown.Trigger
+        aria-label={`Account menu for ${user.fullName}`}
+        className="flex size-10 items-center justify-center rounded-full border border-rule-strong font-display text-base text-ink transition-colors duration-300 hover:border-accent hover:text-accent data-[state=open]:border-accent pointer-coarse:size-11"
+      >
+        {initials(user.fullName) || "?"}
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content
-          side="top"
-          align="start"
-          sideOffset={8}
-          className="z-50 min-w-56 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-rule bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
+          align="end"
+          sideOffset={10}
+          className="z-50 min-w-60 origin-(--radix-dropdown-menu-content-transform-origin) border border-rule-strong bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
         >
-          <div className="px-3 py-2">
-            <p className="truncate text-sm font-medium text-ink">@{user.username}</p>
-            <p className="truncate text-xs text-muted">{user.email}</p>
+          <div className="px-3 pb-2 pt-3">
+            <p className="truncate font-display text-xl leading-tight text-ink">{user.fullName}</p>
+            <p className="truncate text-sm text-muted">{user.email}</p>
           </div>
           <Dropdown.Separator className="my-1 h-px bg-rule" />
           <Dropdown.Item asChild>
-            <Link href="/account" className="flex h-9 pointer-coarse:h-11 items-center gap-2.5 rounded-md px-3 text-sm text-ink-soft outline-none data-[highlighted]:bg-sunk data-[highlighted]:text-ink">
+            <Link href="/account" className={menuItem}>
               <UserRound className="size-4" /> Account
             </Link>
           </Dropdown.Item>
-          <Dropdown.Item
-            onSelect={() => void signOut()}
-            className="flex h-9 pointer-coarse:h-11 cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm text-ink-soft outline-none data-[highlighted]:bg-sunk data-[highlighted]:text-ink"
-          >
+          <Dropdown.Item onSelect={() => void signOut()} className={menuItem}>
             <LogOut className="size-4" /> Sign out
           </Dropdown.Item>
         </Dropdown.Content>
@@ -181,21 +137,61 @@ function UserMenu() {
   );
 }
 
-/** `headerAction` replaces the theme toggle (the drawer puts its close button there; the top bar has the toggle). */
-function SidebarBody({ onNavigate, headerAction }: { onNavigate?: () => void; headerAction?: React.ReactNode }) {
+/** Small screens: the whole page becomes the menu. */
+function FullMenu({ items, className }: { items: NavItem[]; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const { user } = useSession();
+  const { signOut } = useSignOut();
+  const close = () => setOpen(false);
+
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center justify-between px-5">
-        <Logo href="/dashboard" />
-        {headerAction ?? <ThemeToggle />}
-      </div>
-      <div className="flex-1 overflow-y-auto px-3 py-4">
-        <Navigation onNavigate={onNavigate} />
-      </div>
-      <div className="border-t border-rule p-3">
-        <UserMenu />
-      </div>
-    </div>
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger
+        aria-label="Open menu"
+        className={cn("inline-flex size-11 flex-col items-center justify-center gap-[7px] rounded-full border border-rule-strong", className)}
+      >
+        <span className="h-px w-4 bg-ink" />
+        <span className="h-px w-4 bg-ink" />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Content
+          data-lenis-prevent
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-paper focus:outline-none data-[state=open]:animate-sheet-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-sheet-out"
+        >
+          <Dialog.Title className="sr-only">Menu</Dialog.Title>
+          <Dialog.Description className="sr-only">Main navigation</Dialog.Description>
+          <div className="flex h-18 shrink-0 items-center justify-between px-4 sm:px-8">
+            <span onClick={close}>
+              <Logo href="/dashboard" />
+            </span>
+            <Dialog.Close aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-full border border-rule-strong text-ink">
+              <X className="size-4" />
+            </Dialog.Close>
+          </div>
+          <nav aria-label="Menu" className="flex flex-1 flex-col justify-center px-4 py-8 sm:px-8">
+            <ul>
+              {items.map((item, i) => (
+                <li key={item.href} className="border-b border-rule">
+                  <Link href={item.href} onClick={close} className="block py-2.5 font-display text-[2.5rem] leading-none text-ink hover:text-accent">
+                    <span className="line-mask" style={{ "--i": i * 0.6 + 1.5 } as React.CSSProperties}>
+                      <span>{item.label}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-6 text-sm text-muted sm:px-8">
+            <Link href="/account" onClick={close} className="inline-flex min-h-11 items-center hover:text-ink">
+              {user?.fullName}
+            </Link>
+            <button type="button" onClick={() => void signOut()} className="inline-flex min-h-11 items-center hover:text-ink">
+              Sign out
+            </button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
 
@@ -218,64 +214,45 @@ function useRequireSession() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const status = useRequireSession();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { canManage } = useSession();
 
   if (status !== "authenticated") {
     return (
       <div className="flex min-h-dvh items-center justify-center" role="status" aria-live="polite">
-        {/* Held back 300ms: a quick session restore goes straight to the app without a spinner flash. */}
-        <div className="flex animate-delayed-in flex-col items-center gap-3 text-muted">
-          <Spinner className="size-6 text-green" />
-          <p className="text-sm">{status === "loading" ? "Opening your library…" : "Redirecting to sign in…"}</p>
+        {/* Held back 300ms: a quick session restore goes straight to the app without a loading flash. */}
+        <div className="flex animate-delayed-in flex-col items-center gap-4 text-ink">
+          <Mark className="size-12 animate-pulse" />
+          <p className="text-sm text-muted">{status === "loading" ? "Opening the library…" : "Taking you to sign in…"}</p>
         </div>
       </div>
     );
   }
 
+  const items = canManage ? ADMIN_NAV : MEMBER_NAV;
+
   return (
-    <div className="min-h-dvh animate-fade-in lg:grid lg:grid-cols-[16.5rem_minmax(0,1fr)]">
+    <div className="min-h-dvh animate-fade-in">
       <a
         href="#main"
-        className="sr-only z-50 rounded-md bg-ink px-3 py-2 text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+        className="sr-only z-50 bg-ink px-3 py-2 text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
       >
         Skip to content
       </a>
 
-      <aside className="sticky top-0 hidden h-dvh border-r border-rule bg-surface/70 lg:block">
-        <SidebarBody />
-      </aside>
+      <header className="sticky top-0 z-40 border-b border-rule bg-paper/85 backdrop-blur-md">
+        <div className="mx-auto flex h-18 max-w-[92rem] items-center justify-between gap-6 px-4 sm:px-8 lg:px-12">
+          <Logo href="/dashboard" />
+          <TopNav items={items} className={canManage ? "xl:flex" : "lg:flex"} />
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <UserMenu />
+            <FullMenu items={items} className={canManage ? "xl:hidden" : "lg:hidden"} />
+          </div>
+        </div>
+      </header>
 
-      {/* Mobile top bar + drawer */}
-      <div className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-rule bg-paper/85 px-4 backdrop-blur lg:hidden">
-        <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-          <Dialog.Trigger className="-ml-2 inline-flex size-11 items-center justify-center rounded-md text-ink-soft transition-[background-color,scale] duration-150 hover:bg-sunk active:scale-90 active:duration-75" aria-label="Open menu">
-            <Menu className="size-5" />
-          </Dialog.Trigger>
-          <Dialog.Portal>
-            <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0b1410]/45 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out" />
-            <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] border-r border-rule bg-surface shadow-pop focus:outline-none data-[state=open]:animate-sheet-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-sheet-out">
-              <Dialog.Title className="sr-only">Menu</Dialog.Title>
-              <Dialog.Description className="sr-only">Main navigation</Dialog.Description>
-              <SidebarBody
-                onNavigate={() => setMobileOpen(false)}
-                headerAction={
-                  <Dialog.Close
-                    className="-mr-2 inline-flex size-9 items-center justify-center rounded-md text-muted pointer-coarse:size-11 transition-[background-color,color,scale] duration-150 hover:bg-sunk hover:text-ink active:scale-90 active:duration-75"
-                    aria-label="Close menu"
-                  >
-                    <X className="size-4" />
-                  </Dialog.Close>
-                }
-              />
-            </Dialog.Content>
-          </Dialog.Portal>
-        </Dialog.Root>
-        <Logo href="/dashboard" />
-        <ThemeToggle className="-mr-2" />
-      </div>
-
-      <main id="main" className="min-w-0 px-4 pb-16 pt-6 sm:px-8 sm:pt-10 lg:px-12">
-        <RouteTransition className="mx-auto max-w-6xl">{children}</RouteTransition>
+      <main id="main" className="mx-auto min-w-0 max-w-[92rem] px-4 pb-24 pt-8 sm:px-8 sm:pt-12 lg:px-12">
+        <RouteTransition>{children}</RouteTransition>
       </main>
     </div>
   );

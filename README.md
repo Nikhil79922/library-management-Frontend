@@ -1,21 +1,27 @@
-# Folio: Library Management System frontend
+# Donrifa: library frontend
 
 The web frontend for the Library Management System Spring Boot API (`../library-management-system`).
-It covers only what the backend implements today:
+It covers only what the backend implements:
 
-- **Authentication:** password sign-in, one-time codes by email or phone, Google sign-in, three-step registration (details, email code, phone code), resuming unfinished verification, forgot/reset password, a separate administrator sign-in, sign out, and sign out of all devices.
-- **Catalogue:** search across title, author, ISBN and publisher, with filters (genre, language, author, publisher, price, pages, publication date, status), sorting, pagination, grid/list views, ISBN lookup and book detail.
-- **Catalogue management** (ADMIN or LIBRARIAN): add, edit, withdraw/restore and permanently delete books, plus CSV/JSON bulk import (up to 20 per request, the backend limit).
-- **Genres:** a nested genre tree with search. Staff can create, edit, deactivate/reactivate and permanently delete genres.
-- **Overview:** live totals (active titles, copies available, active genres), recently added books and genres by display order.
-- **Account:** profile details, emailing yourself a password-reset link, and session management.
+**Members**
 
-Stack: Next.js 16 (App Router, Cache Components, Turbopack), React 19, TypeScript, Tailwind CSS v4, TanStack Query, react-hook-form + zod, Motion, Radix UI primitives, sonner.
+- **Accounts:** password, email-code, phone-code and Google sign-in; three-step registration with code resend; picking up an unfinished registration straight from sign-in; forgot/reset password; sign out everywhere.
+- **Catalogue and genres:** search, filters, sorting, ISBN lookup, nested genres.
+- **Borrowing:** borrow for 5 to 50 days, see due dates, renew (twice, 7 days each).
+- **Fines:** what's owed and why, paid online by Razorpay or Stripe.
+- **Membership:** plans, subscribing and paying, days remaining, cancelling.
+
+**Administrators** (`ADMIN` only: the API rejects everyone else)
+
+- **The desk:** members (view, enable, disable, check out on their behalf), loans (check in, damaged, lost, overdue), fines (mark paid, waive), plans, subscriptions, payments.
+- **Catalogue tools:** add, edit, withdraw, delete, bulk import (20 per request), genre management.
+
+Stack: Next.js 16 (App Router, Cache Components, Turbopack), React 19, TypeScript, Tailwind CSS v4, TanStack Query, react-hook-form + zod, Motion, GSAP ScrollTrigger and Lenis (landing scroll and smooth scrolling), Radix UI primitives, sonner.
 
 ## Getting started
 
 ```bash
-cp .env.example .env.local     # set BACKEND_URL
+cp env.example .env.local     # set BACKEND_URL
 npm install
 npm run dev                    # http://localhost:3000
 ```
@@ -43,10 +49,7 @@ The browser never calls the API directly. `next.config.ts` rewrites these paths 
 | `/api/*` | Every REST call |
 | `/oauth2/authorization/*`, `/login/oauth2/*` | Google sign-in redirects and callback |
 
-Two backend behaviours make this proxy necessary:
-
-1. The refresh token is an HttpOnly cookie scoped to `Path=/api/auth`. Through the proxy it becomes a first-party cookie on the frontend's domain, so the browser sends it back.
-2. The backend's CORS config combines `allowedOrigin("*")` with `allowCredentials(true)`. Browsers reject that combination for credentialed requests.
+This makes the refresh token a first-party cookie: the backend scopes it HttpOnly to `Path=/api/auth`, and through the proxy it belongs to the frontend's own domain. The proxy forwards the browser's `Origin`, and the backend accepts only `app.frontend.base-url`, so that property must equal this site's URL exactly or every POST is refused with 403.
 
 **Session model.** The access token lives only in memory. On page load the app calls `POST /api/auth/refresh-token` to restore the session from the cookie. The backend rotates the refresh token on every use, so refreshes are de-duplicated within a tab and serialised across tabs with the Web Locks API. Admins also use `/api/auth/refresh-token` and `/api/auth/logout`: the `/api/admin/auth/*` variants never receive the cookie because of its path.
 
@@ -57,6 +60,7 @@ Two backend behaviours make this proxy necessary:
 3. Configure the backend for the deployed domain:
 
 ```properties
+# Must match the site exactly: used for CORS, OAuth, payment returns and email links
 app.frontend.base-url=https://<your-vercel-domain>
 app.frontend.password-reset-path=/reset-password
 app.security.refresh-cookie-secure=true
@@ -69,13 +73,28 @@ server.forward-headers-strategy=framework
 
 > With `forward-headers-strategy` enabled, the backend should accept traffic only from the proxy. Otherwise clients could spoof `X-Forwarded-For` to get around IP rate limits.
 
-## Known backend gaps the UI works around
+### Payments
 
-- **No role checks on writes.** Book and genre write endpoints only require a signed-in user. The UI hides management screens from members, but that is not a security boundary: the API should enforce `ADMIN`/`LIBRARIAN`.
-- **No "current user" endpoint.** Profile data comes from the auth responses, so the account page can't be edited.
-- **No way to resend the registration email code.** A user whose code expires has no way to recover, so the UI tells them to contact an administrator.
-- **Password reset fails for anyone not signed in elsewhere.** `PasswordResetService.resetPassword` calls `revokeAllUserTokens`, which throws a 409 ("No active refresh tokens found…") when there are no active sessions, and the whole reset rolls back. The reset page explains this error. The backend should make revocation a no-op when there is nothing to revoke. "Sign out of all devices" returns the same 409, and the UI then signs out locally.
-- **A missing refresh cookie returns 500.** `/api/auth/refresh-token` without the cookie gives a 500 instead of a 401, because no handler catches `MissingRequestCookieException`. The frontend only attempts a refresh when a session hint is present.
-- **Phone codes aren't sent by SMS.** The backend only logs them on the server (`generateAndLog…`), so phone verification needs SMS delivery before production use.
-- **Partial updates can't clear fields.** `PATCH /api/books/{id}` ignores nulls, so optional fields such as publisher and cover URL can be changed but not cleared.
-- **The bulk-import error message is wrong.** The limit is 20, but the backend's message says "maximum of 100".
+The gateways send people back to pages this app provides:
+
+| Gateway | Returns to | What happens |
+| --- | --- | --- |
+| Razorpay | `/payment/callback` | Verified straight away with `POST /api/payments/verify` |
+| Stripe | `/payment-success/{paymentId}` | Waits for the webhook. `verify` needs a PaymentIntent ID, which Stripe's redirect doesn't include |
+| Either, cancelled | `/payment/cancel` | Nothing is charged |
+
+Stripe therefore needs its webhook pointed at `/api/payments/webhook/stripe` before it can confirm anything.
+
+## Backend notes
+
+Things the UI works around, worth fixing in the API:
+
+- **Late payments can be taken but not credited.** Unpaid orders are cancelled after 30 minutes, but the Razorpay link is created without an expiry. If someone pays it later, the webhook finds a cancelled payment and ignores it.
+- **Unpaid subscriptions can't be listed.** `GET /api/subscriptions/me` returns only active ones, but a pending one blocks subscribing again (403). The app remembers it in the browser for 30 minutes; on another device the member has to wait.
+- **A subscription whose payment link fails to create stays pending.** The stale-payment job only cancels subscriptions that have a payment, so this one never clears.
+- **Loan search ignores `search` and the date filters.** `BookLoanSpecifications` only applies user, book, status, type and overdue, so the UI offers only what works.
+- **Loans carry IDs only.** Book and member names take extra requests.
+- **`maxDaysPerBook` isn't enforced** at checkout; the UI caps the member's choice at their plan's limit.
+- **A missing refresh cookie returns 500** rather than 401.
+- **Phone codes are only logged**, not sent by SMS.
+- **`PATCH` on books ignores nulls**, so optional fields can be changed but not cleared.

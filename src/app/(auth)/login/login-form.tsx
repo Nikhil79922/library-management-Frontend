@@ -26,6 +26,7 @@ import {
   RedirectIfSignedIn,
   useCooldown,
 } from "@/components/auth/auth-bits";
+import { EmailVerifyStep, PhoneVerifyStep, StepIndicator, StepMotion } from "@/components/auth/verification";
 import { useOnHide } from "../use-on-hide";
 
 type Method = "password" | "email" | "phone";
@@ -39,10 +40,58 @@ function destination(raw: string | null) {
   return AUTH_PAGES.some((p) => path === p || path.startsWith(`${p}/`)) ? "/dashboard" : next;
 }
 
+/** Credentials were right, but the account still has a code to confirm. `sent`: that code is already on its way. */
+interface Pending {
+  email: string;
+  step: "email" | "phone";
+  sent: boolean;
+}
+
+/** The backend answers 403 with fieldsErrors.nextStep = EMAIL | PHONE when registration isn't finished. */
+function nextStep(err: unknown) {
+  return err instanceof ApiError && err.status === 403 ? err.fieldErrors.nextStep : undefined;
+}
+
 export function LoginForm() {
   // Read without suspending so the whole form is in the static HTML (LCP); `next` is only used after sign-in.
   const next = destination(useClientSearchParam("next"));
   const [method, setMethod] = useState<Method>("password");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const signIn = useSignIn();
+
+  // Next.js keeps this page mounted (hidden) after sign-in; start clean next time.
+  useOnHide(() => setPending(null));
+
+  if (pending) {
+    return (
+      <>
+        <RedirectIfSignedIn to={next} />
+        <StepIndicator steps={["Verify email", "Verify phone"]} current={pending.step === "email" ? 0 : 1} />
+        <AnimatePresence mode="wait" initial={false}>
+          {pending.step === "email" ? (
+            <StepMotion stepKey="email">
+              <EmailVerifyStep
+                email={pending.email}
+                onVerified={() => setPending({ ...pending, step: "phone", sent: false })}
+                onAlreadyVerified={() => setPending({ ...pending, step: "phone", sent: false })}
+              />
+            </StepMotion>
+          ) : (
+            <StepMotion stepKey="phone">
+              <PhoneVerifyStep email={pending.email} autoSend={!pending.sent} onVerified={(auth) => signIn(auth, next)} />
+            </StepMotion>
+          )}
+        </AnimatePresence>
+        <button
+          type="button"
+          onClick={() => setPending(null)}
+          className="mt-4 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
+        >
+          Back to sign in
+        </button>
+      </>
+    );
+  }
 
   return (
     <>
@@ -50,7 +99,7 @@ export function LoginForm() {
       <AuthHeading title="Sign in" description="Welcome back. Choose how you'd like to sign in." />
 
       <Tabs.Root value={method} onValueChange={(v) => setMethod(v as Method)}>
-        <Tabs.List className="mb-7 grid grid-cols-3 rounded-lg bg-sunk p-1" aria-label="Sign-in method">
+        <Tabs.List className="mb-7 grid grid-cols-3 border-b border-rule-strong" aria-label="Sign-in method">
           {(
             [
               ["password", "Password"],
@@ -61,12 +110,12 @@ export function LoginForm() {
             <Tabs.Trigger
               key={value}
               value={value}
-              className="relative h-9 rounded-md text-sm font-medium text-muted pointer-coarse:h-11 transition-colors data-[state=active]:text-ink"
+              className="caps relative h-11 text-muted transition-colors hover:text-ink data-[state=active]:text-ink"
             >
               {method === value && (
                 <motion.span
                   layoutId="login-tab"
-                  className="absolute inset-0 rounded-md bg-surface shadow-[0_1px_2px_rgba(0,0,0,.08)]"
+                  className="absolute inset-x-0 -bottom-px h-px bg-accent"
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}
@@ -84,10 +133,10 @@ export function LoginForm() {
             transition={{ duration: 0.16 }}
           >
             <Tabs.Content value="password" forceMount hidden={method !== "password"}>
-              {method === "password" && <PasswordLogin next={next} />}
+              {method === "password" && <PasswordLogin next={next} onIncomplete={setPending} />}
             </Tabs.Content>
             <Tabs.Content value="email" forceMount hidden={method !== "email"}>
-              {method === "email" && <EmailCodeLogin next={next} />}
+              {method === "email" && <EmailCodeLogin next={next} onIncomplete={setPending} />}
             </Tabs.Content>
             <Tabs.Content value="phone" forceMount hidden={method !== "phone"}>
               {method === "phone" && <PhoneCodeLogin next={next} />}
@@ -100,8 +149,8 @@ export function LoginForm() {
       <GoogleButton />
 
       <p className="mt-8 text-center text-sm text-muted">
-        New to Folio?{" "}
-        <Link href="/register" className="font-medium text-green underline-offset-4 hover:underline">
+        New to Donrifa?{" "}
+        <Link href="/register" className="font-medium text-accent underline-offset-4 hover:underline">
           Create an account
         </Link>
       </p>
@@ -113,13 +162,13 @@ export function LoginForm() {
 function LoginError({ error, email }: { error: unknown; email?: string }) {
   if (!error) return null;
   const msg = errorMessage(error);
-  const needsVerification = error instanceof ApiError && error.status === 403 && /verification/i.test(msg);
+  const needsVerification = nextStep(error) !== undefined;
   if (needsVerification) {
     const href = email && email.includes("@") ? `/verify?email=${encodeURIComponent(email)}` : "/verify";
     return (
-      <div role="alert" className="rounded-md border border-brass/30 bg-brass-soft px-3.5 py-3 text-sm text-ink-soft">
+      <div role="alert" className="rounded-md border border-warn/30 bg-warn-soft px-3.5 py-3 text-sm text-ink-soft">
         <p>You need to verify your email and phone number before signing in.</p>
-        <Link href={href} className="mt-1 inline-block font-medium text-green underline underline-offset-4">
+        <Link href={href} className="mt-1 inline-block font-medium text-accent underline underline-offset-4">
           Finish verification
         </Link>
       </div>
@@ -130,7 +179,7 @@ function LoginError({ error, email }: { error: unknown; email?: string }) {
 
 /* ---------------- Password ---------------- */
 
-function PasswordLogin({ next }: { next: string }) {
+function PasswordLogin({ next, onIncomplete }: { next: string; onIncomplete: (p: Pending) => void }) {
   const signIn = useSignIn();
   const [error, setError] = useState<unknown>(null);
   const form = useForm<z.infer<typeof loginSchema>>({
@@ -150,9 +199,16 @@ function PasswordLogin({ next }: { next: string }) {
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
     try {
-      signIn(await authApi.login(values), next);
+      await signIn(await authApi.login(values), next);
     } catch (err) {
-      setError(err);
+      if (!nextStep(err)) return setError(err);
+      // Right password, unfinished registration: send the missing code and carry on from here.
+      try {
+        const r = await authApi.resumeRegistration(values);
+        onIncomplete({ email: r.email, step: r.emailVerified ? "phone" : "email", sent: true });
+      } catch (resumeError) {
+        setError(resumeError);
+      }
     }
   });
 
@@ -166,7 +222,7 @@ function PasswordLogin({ next }: { next: string }) {
         label="Password"
         error={formState.errors.password?.message}
         aside={
-          <Link href="/forgot-password" className="text-xs font-medium text-green underline-offset-4 hover:underline">
+          <Link href="/forgot-password" className="text-xs font-medium text-accent underline-offset-4 hover:underline">
             Forgot password?
           </Link>
         }
@@ -182,7 +238,7 @@ function PasswordLogin({ next }: { next: string }) {
 
 /* ---------------- Email code ---------------- */
 
-function EmailCodeLogin({ next }: { next: string }) {
+function EmailCodeLogin({ next, onIncomplete }: { next: string; onIncomplete: (p: Pending) => void }) {
   const signIn = useSignIn();
   const cooldown = useCooldown(30);
   const [email, setEmail] = useState("");
@@ -231,9 +287,11 @@ function EmailCodeLogin({ next }: { next: string }) {
     setError(null);
     setBusy(true);
     try {
-      signIn(await authApi.verifyEmailLoginOtp(sentTo, code), next);
+      await signIn(await authApi.verifyEmailLoginOtp(sentTo, code), next);
     } catch (err) {
       verifying.current = false;
+      // The email is now confirmed and the backend has sent the phone code.
+      if (nextStep(err) === "PHONE") return onIncomplete({ email: sentTo, step: "phone", sent: true });
       setError(err);
       setOtp("");
       setBusy(false);
@@ -332,7 +390,7 @@ function PhoneCodeLogin({ next }: { next: string }) {
     setError(null);
     setBusy(true);
     try {
-      signIn(await authApi.verifyPhoneLoginOtp(sent.dial, sent.phone, code), next);
+      await signIn(await authApi.verifyPhoneLoginOtp(sent.dial, sent.phone, code), next);
     } catch (err) {
       verifying.current = false;
       setError(err);
@@ -442,7 +500,7 @@ function CodeStep({
           type="button"
           onClick={onResend}
           disabled={cooldown > 0 || busy}
-          className={cn("font-medium text-green underline-offset-4 hover:underline disabled:text-muted disabled:no-underline tnum")}
+          className={cn("font-medium text-accent underline-offset-4 hover:underline disabled:text-muted disabled:no-underline tnum")}
         >
           {cooldown > 0 ? `Send again in ${cooldown}s` : "Send a new code"}
         </button>

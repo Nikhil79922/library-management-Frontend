@@ -157,19 +157,19 @@ export function Catalogue() {
         }
       />
 
-      {/* The filter column needs room: below xl (sidebar + 15rem filters) it moves into a dialog. */}
-      <div className="grid gap-10 xl:grid-cols-[15rem_minmax(0,1fr)]">
+      {/* The filter column needs room: below xl it moves into a dialog. */}
+      <div className="grid gap-16 xl:grid-cols-[14rem_minmax(0,1fr)]">
         <aside className="hidden xl:block" aria-label="Filters">
-          <div className="sticky top-8">
+          <div className="sticky top-26">
             <FilterPanel key={panelKey} {...panelProps} />
           </div>
         </aside>
 
         <div className="min-w-0">
           {/* Toolbar: search on its own row on phones, then Filters + Sort sharing the next row. */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <Search className="pointer-events-none absolute left-0 top-1/2 size-5 -translate-y-1/2 text-muted" strokeWidth={1.25} aria-hidden="true" />
               <label htmlFor="catalogue-search" className="sr-only">
                 Search the catalogue
               </label>
@@ -179,14 +179,14 @@ export function Catalogue() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Title, author, ISBN or publisher"
-                className="h-11 pl-9"
+                className="h-14 rounded-none border-x-0 border-t-0 pl-9 pr-0 font-display text-xl focus:ring-0 pointer-fine:text-xl sm:text-[1.75rem] sm:pointer-fine:text-[1.75rem]"
               />
             </div>
             <div className="flex min-w-0 items-center gap-2">
               <Button variant="secondary" className="h-11 flex-1 sm:flex-none xl:hidden" onClick={() => setFiltersOpen(true)}>
                 <SlidersHorizontal className="size-4" /> Filters
                 {chips.length > 0 && (
-                  <span className="rounded-full bg-green px-1.5 text-xs text-on-green tnum">{chips.length}</span>
+                  <span className="rounded-full bg-accent px-1.5 text-xs text-on-accent tnum">{chips.length}</span>
                 )}
               </Button>
               <label htmlFor="catalogue-sort" className="sr-only">
@@ -205,7 +205,7 @@ export function Catalogue() {
                   </option>
                 ))}
               </Select>
-              <div className="hidden h-11 shrink-0 rounded-md border border-rule-strong p-0.75 sm:flex" role="group" aria-label="Layout">
+              <div className="hidden h-11 shrink-0 gap-1 sm:flex" role="group" aria-label="Layout">
                 {(["grid", "list"] as const).map((v) => (
                   <button
                     key={v}
@@ -214,10 +214,8 @@ export function Catalogue() {
                     aria-pressed={view === v}
                     aria-label={v === "grid" ? "Cover grid" : "List"}
                     className={cn(
-                      // Same 44px row height as the search and sort controls; on touch the ::after layer
-                      // extends each button's tap area over the group's padding.
-                      "relative inline-flex w-9 items-center justify-center rounded transition-colors pointer-coarse:w-11 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1",
-                      view === v ? "bg-ink text-paper" : "text-muted hover:text-ink",
+                      "inline-flex w-11 items-center justify-center border-b transition-colors",
+                      view === v ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink",
                     )}
                   >
                     {v === "grid" ? <LayoutGrid className="size-4" /> : <List className="size-4" />}
@@ -228,8 +226,8 @@ export function Catalogue() {
           </div>
 
           {/* Active filters */}
-          <div className="mt-4 flex min-h-7 flex-wrap items-center gap-2" aria-live="polite">
-            <p className="mr-1 text-sm text-muted tnum">
+          <div className="mt-5 flex min-h-7 flex-wrap items-center gap-2" aria-live="polite">
+            <p className="mr-3 text-muted tnum">
               {result.data ? `${formatNumber(result.data.totalElements)} book${result.data.totalElements === 1 ? "" : "s"}` : " "}
             </p>
             <AnimatePresence initial={false}>
@@ -244,7 +242,7 @@ export function Catalogue() {
                   onClick={() => update({ [c.key]: null })}
                   // 40px pills on touch, plus a 2px ::after margin so the tap area reaches 44px
                   // without overlapping the next row (rows are 8px apart).
-                  className="relative inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-rule-strong bg-surface py-1 pl-3 pr-2 text-xs text-ink-soft hover:border-ink-soft pointer-coarse:min-h-10 pointer-coarse:pl-3.5 pointer-coarse:pr-3 pointer-coarse:text-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5"
+                  className="relative inline-flex min-h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-rule-strong py-1 pl-3 pr-2 text-xs text-ink-soft hover:border-ink-soft pointer-coarse:min-h-10 pointer-coarse:pl-3.5 pointer-coarse:pr-3 pointer-coarse:text-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5"
                   aria-label={`Remove filter: ${c.label}`}
                 >
                   <span className="truncate">{c.label}</span>
@@ -256,14 +254,14 @@ export function Catalogue() {
               <button
                 type="button"
                 onClick={() => update(Object.fromEntries(FILTER_KEYS.map((k) => [k, null])))}
-                className="inline-flex items-center text-xs font-medium text-green underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:px-2 pointer-coarse:text-sm"
+                className="inline-flex items-center text-xs font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:px-2 pointer-coarse:text-sm"
               >
                 Clear all
               </button>
             )}
           </div>
 
-          <div className={cn("mt-6 transition-opacity duration-200", result.isPlaceholderData && "opacity-60")}>
+          <div className={cn("mt-8 transition-opacity duration-300", result.isPlaceholderData && "opacity-60")}>
             {result.isPending ? (
               <BookGridSkeleton />
             ) : result.isError ? (
@@ -301,7 +299,7 @@ export function Catalogue() {
             ) : view === "grid" ? (
               <BookGrid>
                 {result.data.content.map((b, i) => (
-                  <BookCard key={b.id} book={b} priority={i < 5} />
+                  <BookCard key={b.id} book={b} index={i} priority={i < 5} />
                 ))}
               </BookGrid>
             ) : (

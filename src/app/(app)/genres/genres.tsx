@@ -68,12 +68,12 @@ export function Genres() {
         }
       />
 
-      <div className="relative mb-6 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+      <div className="relative mb-8 max-w-xl">
+        <Search className="pointer-events-none absolute left-0 top-1/2 size-5 -translate-y-1/2 text-muted" strokeWidth={1.25} aria-hidden="true" />
         <label htmlFor="genre-search" className="sr-only">
           Search genres
         </label>
-        <Input id="genre-search" type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name or code" className="h-11 pl-9" />
+        <Input id="genre-search" type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name or code" className="h-14 rounded-none border-x-0 border-t-0 pl-9 pr-0 font-display text-2xl focus:ring-0 pointer-fine:text-2xl" />
       </div>
 
       {debounced ? (
@@ -125,10 +125,10 @@ function SearchResults({ query, term }: { query: UseQueryResult<GenreResponse[]>
     <ul className="divide-y divide-rule border-y border-rule">
       {query.data.map((g) => (
         <li key={g.id}>
-          <Link href={`/books?genreId=${g.id}`} className="flex items-center justify-between gap-4 px-1 py-3.5 hover:text-green">
+          <Link href={`/books?genreId=${g.id}`} className="flex items-center justify-between gap-4 py-4 hover:text-accent">
             <span className="min-w-0 wrap-break-word">
-              <span className="font-display text-lg">{g.name}</span>
-              <span className="ml-3 text-xs text-muted tnum">{g.code}</span>
+              <span className="font-display text-3xl leading-tight">{g.name}</span>
+              <span className="ml-4 text-sm text-muted tnum">{g.code}</span>
             </span>
             {!g.active && <Badge>Inactive</Badge>}
           </Link>
@@ -174,8 +174,8 @@ function GenreRow({ node, canManage, onEdit, onAddChild, onConfirm }: RowProps) 
       {/* Indent is 14px a level on phones and 28px from sm, so deep branches keep room for their names. */}
       <div
         className={cn(
-          "group flex items-center gap-2.5 py-3.5 pl-[calc(var(--depth)*0.875rem)] pr-1 sm:gap-3 sm:pl-[calc(var(--depth)*1.75rem)]",
-          node.depth > 0 && "py-2.5",
+          "group flex items-center gap-2.5 py-5 pl-[calc(var(--depth)*0.875rem)] sm:gap-4 sm:py-6 sm:pl-[calc(var(--depth)*2.25rem)]",
+          node.depth > 0 && "py-2 sm:py-2",
         )}
         style={{ "--depth": node.depth } as React.CSSProperties}
       >
@@ -199,19 +199,19 @@ function GenreRow({ node, canManage, onEdit, onAddChild, onConfirm }: RowProps) 
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <Link
               href={`/books?genreId=${node.id}`}
-              className={cn("min-w-0 font-display text-ink wrap-break-word hover:text-green", node.depth === 0 ? "text-xl" : "text-[1.0625rem]")}
+              className={cn("min-w-0 font-display text-ink wrap-break-word hover:text-accent", "transition-colors", node.depth === 0 ? "text-[2rem] leading-none sm:text-5xl" : "text-[1.375rem] leading-tight sm:text-2xl")}
             >
               {node.name}
             </Link>
             {canManage && <span className="min-w-0 text-xs text-muted tnum wrap-anywhere">{node.code}</span>}
             {!node.active && <Badge>Inactive</Badge>}
             {hasChildren && (
-              <span className="text-xs text-muted">
+              <span className="text-sm text-muted">
                 {node.children.length} sub-genre{node.children.length === 1 ? "" : "s"}
               </span>
             )}
           </div>
-          {node.description && node.depth === 0 && <p className="mt-0.5 max-w-[70ch] text-sm text-muted line-clamp-2">{node.description}</p>}
+          {node.description && node.depth === 0 && <p className="mt-2 max-w-[70ch] text-muted line-clamp-2">{node.description}</p>}
         </div>
 
         {canManage && (
@@ -231,7 +231,7 @@ function GenreRow({ node, canManage, onEdit, onAddChild, onConfirm }: RowProps) 
                   align="end"
                   sideOffset={6}
                   collisionPadding={12}
-                  className="z-50 min-w-52 max-w-[calc(100vw-1.5rem)] origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-rule bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
+                  className="z-50 min-w-52 max-w-[calc(100vw-1.5rem)] origin-(--radix-dropdown-menu-content-transform-origin) border border-rule-strong bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
                 >
                   <MenuItem icon={Pencil} onSelect={() => onEdit(node)}>Edit</MenuItem>
                   <MenuItem icon={Plus} onSelect={() => onAddChild(node)}>Add sub-genre</MenuItem>
@@ -256,7 +256,7 @@ function GenreRow({ node, canManage, onEdit, onAddChild, onConfirm }: RowProps) 
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-            className="overflow-hidden pb-2"
+            className="overflow-hidden pb-4"
           >
             {node.children.map((c) => (
               <GenreRow key={c.id} node={c} canManage={canManage} onEdit={onEdit} onAddChild={onAddChild} onConfirm={onConfirm} />
