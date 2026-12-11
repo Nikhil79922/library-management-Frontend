@@ -20,9 +20,9 @@ export function Mark({ className }: { className?: string }) {
 
 export function Logo({ className, href = "/" }: { className?: string; href?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex items-center gap-2.5 text-ink pointer-coarse:min-h-11", className)} aria-label="Donrifa home">
+    <Link href={href} className={cn("inline-flex items-center gap-2.5 text-ink pointer-coarse:min-h-11", className)} aria-label="Folio home">
       <Mark />
-      <span className="font-display text-[1.625rem] leading-none">Donrifa</span>
+      <span className="font-display text-[1.625rem] leading-none">Folio</span>
     </Link>
   );
 }

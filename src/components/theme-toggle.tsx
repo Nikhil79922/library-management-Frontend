@@ -25,7 +25,7 @@ function apply(dark: boolean) {
   // The phone's own status bar follows the page.
   for (const meta of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) meta.content = dark ? "#0a0a09" : "#f4f3ef";
   try {
-    localStorage.setItem("donrifa-theme", dark ? "dark" : "light");
+    localStorage.setItem("Folio-theme", dark ? "dark" : "light");
   } catch {
     /* private mode */
   }

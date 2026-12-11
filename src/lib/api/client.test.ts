@@ -7,7 +7,7 @@ const user: UserResponse = {
   id: 2,
   fullName: "Alice Reader",
   username: "alice",
-  email: "alice@donrifa.test",
+  email: "alice@Folio.test",
   phone: "9000000002",
   countryCode: "+91",
   country: "India",
@@ -256,7 +256,7 @@ describe("refreshSession", () => {
     handler = () => authResponse("from-cookie");
     await expect(refreshSession()).resolves.toBe(true);
     expect(getAccessToken()).toBe("from-cookie");
-    expect(sessionStore.getSnapshot().user?.email).toBe("alice@donrifa.test");
+    expect(sessionStore.getSnapshot().user?.email).toBe("alice@Folio.test");
   });
 
   it("ends the session when there is no valid cookie (the real backend answers 500 when it is missing)", async () => {

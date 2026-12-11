@@ -1,4 +1,4 @@
-# Donrifa: library frontend
+# Folio: library frontend
 
 The web frontend for the Library Management System Spring Boot API (`../library-management-system`).
 It covers only what the backend implements:

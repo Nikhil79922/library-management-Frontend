@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 const TEXT =
-  "Donrifa is a lending library you join by plan. Find a title, take it home, and always know three things: what you have, when it’s due, and what you owe.";
+  "Folio is a lending library you join by plan. Find a title, take it home, and always know three things: what you have, when it’s due, and what you owe.";
 
 /** Words darken from pencil to ink as the paragraph scrolls through the middle of the screen. */
 export function Statement() {

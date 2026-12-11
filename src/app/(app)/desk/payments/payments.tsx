@@ -210,7 +210,7 @@ function RefundList({ tab }: { tab: RefundTab }) {
         open={settling !== null}
         onOpenChange={(o) => !o && !complete.isPending && setSettling(null)}
         title="Refunded another way"
-        description="Only once you’ve given the money back yourself, for example in the gateway’s dashboard or in cash. Donrifa won’t try to send it again."
+        description="Only once you’ve given the money back yourself, for example in the gateway’s dashboard or in cash. Folio won’t try to send it again."
         confirmLabel={settling ? `I’ve given back ${formatMoney(settling.amount, settling.currency)}` : "Confirm"}
         tone="primary"
         loading={complete.isPending}

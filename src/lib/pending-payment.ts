@@ -37,7 +37,7 @@ export interface PendingPayment {
 
 type Records = Partial<Record<PendingKind, PendingPayment>>;
 
-const PREFIX = "donrifa-pending-payment:";
+const PREFIX = "Folio-pending-payment:";
 const DEFAULT_MINUTES = 30;
 const closesAt = (p: PendingPayment) => p.createdAt + (p.minutes ?? DEFAULT_MINUTES) * 60_000;
 

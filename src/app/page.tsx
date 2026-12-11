@@ -135,7 +135,7 @@ export default function LandingPage() {
               Come <em>in.</em>
             </Link>
             <footer className="flex flex-col gap-2 border-t border-rule-strong pt-6 text-sm text-ink-soft sm:flex-row sm:items-center sm:justify-between">
-              <p>Donrifa library</p>
+              <p>Folio library</p>
               <Link href="/admin/login" className="draw-link inline-flex w-fit items-center pointer-coarse:min-h-11">
                 Staff sign-in
               </Link>

@@ -30,7 +30,7 @@ function subscribe() {
 
 function savedTheme(): "light" | "dark" | undefined {
   try {
-    const t = localStorage.getItem("donrifa-theme");
+    const t = localStorage.getItem("Folio-theme");
     return t === "dark" || t === "light" ? t : undefined;
   } catch {
     return undefined;
@@ -49,13 +49,13 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
   return (
     <html lang="en" data-theme={theme}>
       <head>
-        <title>Something went wrong | Donrifa</title>
+        <title>Something went wrong | Folio</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <style dangerouslySetInnerHTML={{ __html: CSS }} />
       </head>
       <body>
         <main role="alert">
-          <h1>Donrifa couldn&rsquo;t load</h1>
+          <h1>Folio couldn&rsquo;t load</h1>
           <p>Something unexpected went wrong. Try again in a moment. If it keeps happening, reload the page.</p>
           <div className="actions">
             <button type="button" className="btn primary" onClick={() => retry()}>

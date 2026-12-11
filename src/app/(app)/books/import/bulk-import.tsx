@@ -73,7 +73,7 @@ export function BulkImport() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "donrifa-books-template.csv";
+    a.download = "Folio-books-template.csv";
     a.click();
     URL.revokeObjectURL(url);
   };

@@ -154,7 +154,7 @@ export function LoginForm() {
       <GoogleButton />
 
       <p className="mt-8 text-center text-sm text-muted">
-        New to Donrifa?{" "}
+        New to Folio?{" "}
         <Link href="/register" className="font-medium text-accent underline-offset-4 hover:underline">
           Create an account
         </Link>
