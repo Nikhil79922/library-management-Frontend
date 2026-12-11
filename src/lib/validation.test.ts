@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   JAVA_INT_MAX,
-  bookSchema,
+  bookSchema, bookUpdateSchema,
   emailSchema,
   genreSchema,
   isIsoDate,
@@ -201,6 +201,9 @@ describe("bookSchema (CreateBookRequest)", () => {
 
   it("needs at least one copy and no negative availability", () => {
     expect(errorsFor(bookSchema, { ...valid, totalCopies: 0 }).totalCopies).toBe("Total copies must be at least 1");
+    // …but one already in the catalogue may have lost every copy.
+    expect(errorsFor(bookUpdateSchema, { ...valid, totalCopies: 0, availableCopies: 0 })).toEqual({});
+    expect(errorsFor(bookUpdateSchema, { ...valid, totalCopies: 0, availableCopies: 1 })).toHaveProperty("availableCopies");
     expect(errorsFor(bookSchema, { ...valid, availableCopies: -1 }).availableCopies).toBe(
       "Available copies must be at least 0",
     );

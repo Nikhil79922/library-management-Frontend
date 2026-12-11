@@ -15,21 +15,25 @@ async function currentSubscription(): Promise<Subscription | null> {
 
 export type Settlement =
   | { settled: false }
-  | { settled: true; kind: "fine"; amount: number }
+  | { settled: true; kind: "fine"; /** What went towards the fines: 0 when they'd been settled some other way first. */ amount: number; /** Some of it is still to pay. */ part: boolean }
   | { settled: true; kind: "membership"; subscription: Subscription };
 
 /**
  * Has the gateway told the library about this payment yet? Members can't read payments, so this looks
- * at what the payment was for. Fines carry the id of the payment meant to settle them.
+ * at what the payment was for. Fines carry the id and status of their latest payment; one that pays only
+ * part of a fine leaves it to pay, but is confirmed all the same.
  */
 export async function checkSettled(paymentId: number, expected: PendingKind | undefined): Promise<Settlement> {
   if (expected !== "membership") {
     const fines = await finesApi.mine(undefined, { page: 0, size: 100, sort: "createdAt,desc" });
     const linked = fines.content.filter((f) => f.paymentId === paymentId);
     if (linked.length > 0) {
-      return linked.every((f) => f.status !== "PENDING")
-        ? { settled: true, kind: "fine", amount: linked.reduce((sum, f) => sum + f.amount, 0) }
-        : { settled: false };
+      if (!linked.every((f) => f.status !== "PENDING" || f.paymentStatus === "CONFIRMED")) return { settled: false };
+      const histories = await Promise.all(linked.map((f) => finesApi.myHistory(f.id)));
+      const parts = histories.flatMap((h) => h.payments.filter((p) => p.paymentId === paymentId));
+      // Fines paid before payments were kept one by one have no parts, only a total of their own.
+      const amount = parts.length > 0 ? parts.reduce((sum, p) => sum + p.appliedAmount, 0) : linked.reduce((sum, f) => sum + f.paidAmount, 0);
+      return { settled: true, kind: "fine", amount, part: linked.some((f) => f.status === "PENDING") };
     }
     if (expected === "fine") return { settled: false };
   }

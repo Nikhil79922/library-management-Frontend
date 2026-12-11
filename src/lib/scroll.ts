@@ -19,6 +19,9 @@ export function scrollToTopOf(el: HTMLElement | null) {
   const top = el.getBoundingClientRect().top - header - 24;
   if (top >= 0) return;
   const target = Math.max(0, window.scrollY + top);
-  if (scroller) scroller.scrollTo(target, { duration: 0.9 });
-  else window.scrollTo({ top: target, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (scroller) {
+    // It notices a new page height a moment late, and would stop short at the end of the old one.
+    scroller.resize();
+    scroller.scrollTo(target, { duration: 0.9 });
+  } else window.scrollTo({ top: target, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }

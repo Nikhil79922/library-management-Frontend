@@ -9,8 +9,8 @@ import { useSession } from "@/lib/auth/use-session";
  *
  * The API can't list a member's pending payment: GET /subscriptions/me returns active plans only, yet
  * subscribing again while one is pending is refused. So the payment page's address is kept in this
- * browser, per member, for as long as the backend honours it (stale payments are cancelled after 30
- * minutes, and paying one after that would not be credited).
+ * browser, per member, for as long as the backend keeps it open (30 minutes unless the library says
+ * otherwise). A payment that still arrives after that is credited, or refunded if it's no longer needed.
  */
 
 export type PendingKind = "membership" | "fine";
@@ -29,12 +29,17 @@ export interface PendingPayment {
   paymentUrl: string | null;
   /** When the payment order was created, in epoch milliseconds. */
   createdAt: number;
+  /** How long the payment page stays open. */
+  minutes?: number;
+  /** Pays only part of a fine. */
+  part?: boolean;
 }
 
 type Records = Partial<Record<PendingKind, PendingPayment>>;
 
 const PREFIX = "donrifa-pending-payment:";
-export const PAYMENT_WINDOW_MS = 30 * 60_000;
+const DEFAULT_MINUTES = 30;
+const closesAt = (p: PendingPayment) => p.createdAt + (p.minutes ?? DEFAULT_MINUTES) * 60_000;
 
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
@@ -92,7 +97,7 @@ function purgeOthers(key: string) {
 
 /** An order the backend has already cancelled. Without an order there is nothing for it to cancel, so nothing expires. */
 function isExpired(p: PendingPayment, now: number) {
-  return p.paymentUrl !== null && now - p.createdAt > PAYMENT_WINDOW_MS;
+  return p.paymentUrl !== null && now > closesAt(p);
 }
 
 /** Gateways are always https. Plain http is allowed for localhost only, for development. */
@@ -106,7 +111,10 @@ export function isSafePaymentUrl(value: string | null | undefined): value is str
   }
 }
 
-export function fromOrder(base: Pick<PendingPayment, "kind" | "subscriptionId" | "planName">, order: PaymentOrder): PendingPayment {
+export function fromOrder(
+  base: Pick<PendingPayment, "kind" | "subscriptionId" | "planName" | "minutes" | "part">,
+  order: PaymentOrder,
+): PendingPayment {
   return {
     ...base,
     amount: order.amount,
@@ -172,7 +180,7 @@ export function usePendingPayments() {
   );
 
   const minutesLeft = useCallback(
-    (p: PendingPayment) => Math.min(30, Math.max(1, Math.ceil((p.createdAt + PAYMENT_WINDOW_MS - now) / 60_000))),
+    (p: PendingPayment) => Math.min(p.minutes ?? DEFAULT_MINUTES, Math.max(1, Math.ceil((closesAt(p) - now) / 60_000))),
     [now],
   );
 

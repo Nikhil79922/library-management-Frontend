@@ -83,11 +83,20 @@ export function PaymentSuccess() {
     );
   }
 
+  // It came too late: the fines had been settled some other way.
+  if (result?.kind === "fine" && result.amount === 0) {
+    return (
+      <PaymentOutcome state="done" lines={["Money on", "its way back"]} actions={<ButtonLink href="/fines">See fines</ButtonLink>}>
+        <p>You didn’t need to pay this any more, so anything Stripe took is being refunded to where you paid from. Banks usually take 5 to 7 working days.</p>
+      </PaymentOutcome>
+    );
+  }
+
   if (result?.kind === "fine") {
     return (
       <PaymentOutcome
         state="done"
-        lines={["Fines", "paid"]}
+        lines={result.part ? ["Payment", "received"] : ["Fines", "paid"]}
         actions={
           <>
             <ButtonLink href="/fines">See fines</ButtonLink>
@@ -97,7 +106,9 @@ export function PaymentSuccess() {
           </>
         }
       >
-        <p>{formatMoney(result.amount)} received.</p>
+        <p>
+          {formatMoney(result.amount)} received.{result.part && " Your fines page shows what’s left to pay."}
+        </p>
       </PaymentOutcome>
     );
   }

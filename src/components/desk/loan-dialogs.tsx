@@ -1,24 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Field, FormError, Input, Textarea } from "@/components/ui/field";
+import { Field, FormError, Input, Switch, Textarea } from "@/components/ui/field";
+import { chargeProblem, moneyKept, payingOnline } from "@/lib/amounts";
 import { errorMessage } from "@/lib/api/client";
-import { loansApi } from "@/lib/api/endpoints";
-import type { BookLoan, BookResponse, ReturnLoanRequest } from "@/lib/api/types";
-import { applyFieldErrors } from "@/lib/hooks";
+import { finesApi, loansApi } from "@/lib/api/endpoints";
+import type { BookCondition, BookLoan, BookResponse, ReturnLoanRequest } from "@/lib/api/types";
+import { applyFieldErrors, useFinePolicy } from "@/lib/hooks";
 import { queryKeys } from "@/lib/query-config";
 import { cn, formatMoney, plural } from "@/lib/utils";
-import { MAX_FINE_REASON, MAX_NOTES, chargeProblem, lateFine } from "./money";
+import { MAX_FINE_REASON, MAX_NOTES } from "./money";
 
-export type LoanAction = { kind: "checkIn" | "lost"; loan: BookLoan; book: BookResponse | undefined };
+const TITLE = { checkIn: "Check in", lost: "Report lost", found: "Mark found" } as const;
+
+export type LoanAction = { kind: keyof typeof TITLE; loan: BookLoan; book: BookResponse | undefined };
 
 export function invalidateAfterLoanChange(queryClient: QueryClient) {
   for (const queryKey of [queryKeys.loans, queryKeys.fines, queryKeys.books, queryKeys.stats]) {
@@ -26,23 +29,29 @@ export function invalidateAfterLoanChange(queryClient: QueryClient) {
   }
 }
 
-/** Check in and Report lost for whichever loan row asked. */
+const SAVING = ["loan-action"];
+
+/** Check in, Report lost and Mark found for whichever loan row asked. */
 export function useLoanActions() {
   const [action, setAction] = useState<LoanAction | null>(null);
   const close = () => setAction(null);
   useOnHide(close);
+  // Closed while saving, a refusal would never be seen.
+  const saving = useIsMutating({ mutationKey: SAVING }) > 0;
 
   const dialog = (
-    <Dialog open={action !== null} onOpenChange={(o) => !o && close()}>
+    <Dialog open={action !== null} onOpenChange={(o) => !o && !saving && close()}>
       {action && (
         <DialogContent
-          title={action.kind === "checkIn" ? "Check in" : "Report lost"}
+          title={TITLE[action.kind]}
           description={action.book ? `${action.book.title} by ${action.book.author}` : `Loan ${action.loan.id}`}
         >
           {action.kind === "checkIn" ? (
             <CheckInForm loan={action.loan} book={action.book} onDone={close} />
-          ) : (
+          ) : action.kind === "lost" ? (
             <ReportLostForm loan={action.loan} book={action.book} onDone={close} />
+          ) : (
+            <FoundForm loan={action.loan} book={action.book} onDone={close} />
           )}
         </DialogContent>
       )}
@@ -63,30 +72,42 @@ function notesProblem(notes: string, room: number) {
 }
 
 function LateNotice({ loan }: { loan: BookLoan }) {
-  const late = lateFine(loan.dueDate);
-  if (!late) return null;
+  const policy = useFinePolicy();
+  if (!(loan.estimatedFine > 0)) return null;
   return (
     <p className="border-l-2 border-danger pl-3.5 text-sm leading-relaxed text-ink-soft">
-      This book is overdue, so a late fine of <strong className="font-medium text-ink tnum">{formatMoney(late.amount)}</strong> is added
-      automatically. That’s ₹5 for each day started ({plural(late.days, "day")} so far), up to ₹500.
+      This book is overdue, so a late fine of <strong className="font-medium text-ink tnum">{formatMoney(loan.estimatedFine)}</strong> is added
+      automatically. That’s {formatMoney(policy.finePerDay)} for each day started, up to {formatMoney(policy.maxOverdueFine)}.
     </p>
   );
 }
 
-function FormButtons({ onCancel, label, pending, tone = "primary" }: { onCancel: () => void; label: string; pending: boolean; tone?: "primary" | "danger" }) {
+function FormButtons({
+  onCancel,
+  label,
+  pending,
+  disabled,
+  tone = "primary",
+}: {
+  onCancel: () => void;
+  label: string;
+  pending: boolean;
+  disabled?: boolean;
+  tone?: "primary" | "danger";
+}) {
   return (
     <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-      <Button variant="secondary" onClick={onCancel}>
+      <Button variant="secondary" onClick={onCancel} disabled={pending}>
         Cancel
       </Button>
-      <Button type="submit" variant={tone} loading={pending}>
+      <Button type="submit" variant={tone} loading={pending} disabled={disabled}>
         {label}
       </Button>
     </div>
   );
 }
 
-function checkInSchema(room: number) {
+function conditionSchema(room: number) {
   return z
     .object({ condition: z.enum(["GOOD", "DAMAGED"]), damageFine: z.string(), notes: z.string() })
     .superRefine((v, ctx) => {
@@ -97,54 +118,42 @@ function checkInSchema(room: number) {
       if (notes) ctx.addIssue({ code: "custom", path: ["notes"], message: notes });
     });
 }
-type CheckInValues = z.infer<ReturnType<typeof checkInSchema>>;
+type ConditionValues = z.infer<ReturnType<typeof conditionSchema>>;
 
-const CONDITIONS = [
-  { value: "GOOD", label: "Good", hint: "The copy goes back on the shelf." },
-  { value: "DAMAGED", label: "Damaged", hint: "The copy stays out of stock and the member is charged." },
-] as const;
+/** A book in hand, good or damaged: the form behind Check in and Mark found. */
+function useConditionForm(loan: BookLoan, label: "Return" | "Found") {
+  const [schema] = useState(() => conditionSchema(notesRoom(loan, label)));
+  return useForm<ConditionValues>({ resolver: zodResolver(schema), defaultValues: { condition: "GOOD", damageFine: "", notes: "" } });
+}
 
-function CheckInForm({ loan, book, onDone }: { loan: BookLoan; book: BookResponse | undefined; onDone: () => void }) {
-  const queryClient = useQueryClient();
-  const [schema] = useState(() => checkInSchema(notesRoom(loan, "Return")));
-  const { register, handleSubmit, formState, setError, control } = useForm<CheckInValues>({
-    resolver: zodResolver(schema),
-    defaultValues: { condition: "GOOD", damageFine: "", notes: "" },
-  });
+/** The API rejects a damage charge on a good book, so it is only ever sent with a damaged one. */
+function conditionBody(v: ConditionValues): ReturnLoanRequest {
+  const body: ReturnLoanRequest = { condition: v.condition, notes: v.notes.trim() || undefined };
+  if (v.condition === "DAMAGED") body.damageFine = Number(v.damageFine);
+  return body;
+}
+
+function ConditionFields({
+  form: { register, control, formState },
+  book,
+  hints,
+}: {
+  form: UseFormReturn<ConditionValues>;
+  book: BookResponse | undefined;
+  hints: Record<BookCondition, string>;
+}) {
   const condition = useWatch({ control, name: "condition" });
-
-  const save = useMutation({
-    mutationFn: (v: CheckInValues) => {
-      const body: ReturnLoanRequest = { condition: v.condition, notes: v.notes.trim() || undefined };
-      // The API rejects a damage charge on a good return, so it is only ever sent with a damaged one.
-      if (v.condition === "DAMAGED") body.damageFine = Number(v.damageFine);
-      return loansApi.checkIn(loan.id, body);
-    },
-    onSuccess: () => {
-      invalidateAfterLoanChange(queryClient);
-      toast.success("Checked in", { description: book?.title });
-      onDone();
-    },
-    onError: (err) => {
-      applyFieldErrors(err, setError, ["condition", "damageFine", "notes"]);
-    },
-  });
-  const shownOnField = Object.keys(formState.errors).length > 0;
-
   return (
-    <form noValidate className="space-y-6" onSubmit={handleSubmit((v) => save.mutate(v))}>
-      <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
-      <LateNotice loan={loan} />
-
+    <>
       <fieldset>
         <legend className="text-sm font-medium text-ink-soft">Condition</legend>
         <div className="mt-1.5 divide-y divide-rule border-y border-rule">
-          {CONDITIONS.map((c) => (
-            <label key={c.value} className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
-              <input type="radio" value={c.value} className="mt-1 size-4 shrink-0 accent-accent" {...register("condition")} />
+          {(["GOOD", "DAMAGED"] as const).map((value) => (
+            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
+              <input type="radio" value={value} className="mt-1 size-4 shrink-0 accent-accent" {...register("condition")} />
               <span>
-                <span className={cn("block", condition === c.value ? "text-ink" : "text-ink-soft")}>{c.label}</span>
-                <span className="block text-sm text-muted">{c.hint}</span>
+                <span className={cn("block", condition === value ? "text-ink" : "text-ink-soft")}>{value === "GOOD" ? "Good" : "Damaged"}</span>
+                <span className="block text-sm text-muted">{hints[value]}</span>
               </span>
             </label>
           ))}
@@ -169,8 +178,106 @@ function CheckInForm({ loan, book, onDone }: { loan: BookLoan; book: BookRespons
       >
         <Textarea rows={3} className="min-h-20" {...register("notes")} />
       </Field>
+    </>
+  );
+}
 
+function CheckInForm({ loan, book, onDone }: { loan: BookLoan; book: BookResponse | undefined; onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const form = useConditionForm(loan, "Return");
+
+  const save = useMutation({
+    mutationKey: SAVING,
+    mutationFn: (v: ConditionValues) => loansApi.checkIn(loan.id, conditionBody(v)),
+    onSuccess: () => {
+      invalidateAfterLoanChange(queryClient);
+      toast.success("Checked in", { description: book?.title });
+      onDone();
+    },
+    onError: (err) => {
+      applyFieldErrors(err, form.setError, ["condition", "damageFine", "notes"]);
+    },
+  });
+  const shownOnField = Object.keys(form.formState.errors).length > 0;
+
+  return (
+    <form noValidate className="space-y-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+      <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
+      <LateNotice loan={loan} />
+      <ConditionFields
+        form={form}
+        book={book}
+        hints={{ GOOD: "The copy goes back on the shelf.", DAMAGED: "The copy comes off the book’s total, and the member is charged." }}
+      />
       <FormButtons onCancel={onDone} label="Check in" pending={save.isPending} />
+    </form>
+  );
+}
+
+/** A lost book turned up. What's unpaid of the replacement charge is always waived; what was paid can be given back. */
+function FoundForm({ loan, book, onDone }: { loan: BookLoan; book: BookResponse | undefined; onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const form = useConditionForm(loan, "Found");
+  const fines = useQuery({ queryKey: [...queryKeys.fines, "loan", loan.id], queryFn: () => finesApi.forLoan(loan.id) });
+  const charge = fines.data?.find((f) => f.type === "LOST");
+  const owed = charge?.outstandingAmount ?? 0;
+  const paid = charge ? moneyKept(charge) : 0;
+  const late = fines.data?.some((f) => f.type === "OVERDUE" && f.status === "PENDING") ?? false;
+  const payingNow = charge ? payingOnline(charge) : false;
+  const [refund, setRefund] = useState(true);
+
+  const save = useMutation({
+    mutationKey: SAVING,
+    mutationFn: (v: ConditionValues) => loansApi.markFound(loan.id, { ...conditionBody(v), refundReplacement: paid > 0 && refund }),
+    onSuccess: () => {
+      invalidateAfterLoanChange(queryClient);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.payments });
+      toast.success("Marked found", { description: book?.title });
+      onDone();
+    },
+    onError: (err) => {
+      applyFieldErrors(err, form.setError, ["condition", "damageFine", "notes"]);
+    },
+  });
+  const shownOnField = Object.keys(form.formState.errors).length > 0;
+
+  return (
+    <form noValidate className="space-y-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+      <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
+      {fines.isError && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-danger">What they were charged couldn’t load. {errorMessage(fines.error)}</p>
+          <Button size="sm" variant="secondary" onClick={() => void fines.refetch()}>
+            Try again
+          </Button>
+        </div>
+      )}
+      {payingNow && (
+        <p className="border-l-2 border-danger pl-3.5 text-sm leading-relaxed text-ink-soft">
+          They’re paying the replacement charge online. Mark the book found once that payment finishes or runs out.
+        </p>
+      )}
+      {!payingNow && (owed > 0 || late) && (
+        <p className="text-sm leading-relaxed text-ink-soft">
+          {owed > 0 && `The ${formatMoney(owed)} they owe for a replacement is waived. `}
+          {late && "The fine for keeping it past its due date stays."}
+        </p>
+      )}
+      <ConditionFields
+        form={form}
+        book={book}
+        hints={{ GOOD: "The copy goes back on the shelf.", DAMAGED: "The copy stays out of stock, and the member is charged." }}
+      />
+      {paid > 0 && (
+        <Switch
+          checked={refund}
+          onChange={setRefund}
+          label={`Give back the ${formatMoney(paid)} they paid for a replacement`}
+          description="Money paid online goes back the way it came. Hand back money paid at the desk yourself."
+        />
+      )}
+      {/* Until the fines are in, there's no saying whether there's money to give back. */}
+      <FormButtons onCancel={onDone} label="Mark found" pending={save.isPending || fines.isPending} disabled={!fines.isSuccess || payingNow} />
     </form>
   );
 }
@@ -194,6 +301,7 @@ function ReportLostForm({ loan, book, onDone }: { loan: BookLoan; book: BookResp
   });
 
   const save = useMutation({
+    mutationKey: SAVING,
     mutationFn: (v: ReportLostValues) =>
       loansApi.markLost(loan.id, { replacementCharge: Number(v.replacementCharge), notes: v.notes.trim() || undefined }),
     onSuccess: () => {
@@ -211,7 +319,8 @@ function ReportLostForm({ loan, book, onDone }: { loan: BookLoan; book: BookResp
     <form noValidate className="space-y-6" onSubmit={handleSubmit((v) => save.mutate(v))}>
       <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
       <p className="text-sm leading-relaxed text-ink-soft">
-        The loan closes, the copy stays out of stock, and the member can’t borrow or renew until the fine is settled. This can’t be undone.
+        The loan closes, the copy comes off the book’s total, and the member can’t borrow or renew until the fine is settled. If the book turns
+        up later, mark it found.
       </p>
       <LateNotice loan={loan} />
       <Field

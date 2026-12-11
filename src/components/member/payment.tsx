@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import type { PaymentGateway } from "@/lib/api/types";
-import { queryKeys, useMyFineSummary, useMySubscription } from "@/lib/hooks";
+import { partPaymentProblem } from "@/lib/amounts";
+import { queryKeys, useFinePolicy, useMyFineSummary, useMySubscription } from "@/lib/hooks";
 import { isSafePaymentUrl, usePendingPayments, type PendingKind, type PendingPayment } from "@/lib/pending-payment";
 import { cn, formatMoney, plural } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { FormError } from "@/components/ui/field";
+import { Field, FormError, Input } from "@/components/ui/field";
 import { GATEWAY } from "@/components/library/status";
 import { checkSettled } from "./settlement";
 
@@ -55,6 +56,7 @@ export function GatewayDialog({
   description,
   amount,
   currency,
+  allowPart,
   busy,
   error,
   onPay,
@@ -65,11 +67,30 @@ export function GatewayDialog({
   description?: React.ReactNode;
   amount: number | undefined;
   currency?: string;
+  /** Let them pay only part of the amount. */
+  allowPart?: boolean;
   busy: boolean;
   error?: string | null;
-  onPay: (gateway: PaymentGateway) => void;
+  /** `part` is set when they chose to pay less than the whole amount. */
+  onPay: (gateway: PaymentGateway, part?: number) => void;
 }) {
   const [gateway, setGateway] = useState<PaymentGateway>("RAZORPAY");
+  const { paymentMinutes } = useFinePolicy();
+
+  /** What they've typed, or null while they're paying it all. */
+  const [part, setPart] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setPart(null);
+      setTried(false);
+    }
+  }
+  const partial = allowPart && part !== null && amount !== undefined;
+  const problem = partial ? partPaymentProblem(part, amount) : null;
+  const paying = partial && !problem ? Number(part) : amount;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
@@ -77,7 +98,8 @@ export function GatewayDialog({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!busy) onPay(gateway);
+            setTried(true);
+            if (!busy && !problem) onPay(gateway, paying !== amount ? paying : undefined);
           }}
         >
           <fieldset disabled={busy}>
@@ -104,8 +126,32 @@ export function GatewayDialog({
             </div>
           </fieldset>
 
+          {allowPart && amount !== undefined && (
+            <div className="mt-5">
+              {part === null ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setPart("")}
+                  className="tap group text-sm text-ink-soft transition-colors hover:text-ink"
+                >
+                  <span className="draw-link">Pay only part of it</span>
+                </button>
+              ) : (
+                <Field
+                  label="Amount (₹)"
+                  error={tried ? (problem ?? undefined) : undefined}
+                  hint={`You owe ${formatMoney(amount)}. You can’t borrow until the rest is paid too.`}
+                >
+                  <Input inputMode="decimal" autoComplete="off" autoFocus disabled={busy} className="tnum" value={part} onChange={(e) => setPart(e.target.value)} />
+                </Field>
+              )}
+            </div>
+          )}
+
           <p className="mt-5 text-sm leading-relaxed text-muted">
-            You’ll leave for {GATEWAY[gateway]}’s payment page and come back here afterwards. Finish within 30 minutes, or the payment is cancelled.
+            You’ll leave for {GATEWAY[gateway]}’s payment page and come back here afterwards. Finish within {plural(paymentMinutes, "minute")}, or the
+            payment is cancelled.
           </p>
           {error && (
             <div className="mt-4">
@@ -113,7 +159,7 @@ export function GatewayDialog({
             </div>
           )}
           <Button type="submit" size="lg" className="mt-6 w-full" loading={busy}>
-            {amount === undefined ? "Pay" : `Pay ${formatMoney(amount, currency)}`}
+            {paying === undefined || problem ? "Pay" : `Pay ${formatMoney(paying, currency)}`}
           </Button>
         </form>
       </DialogContent>

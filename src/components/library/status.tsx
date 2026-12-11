@@ -1,5 +1,5 @@
 import { Badge, type Tone } from "@/components/ui/misc";
-import type { BookLoan, FineStatus, FineType, LoanStatus, PaymentGateway, PaymentStatus, PaymentType } from "@/lib/api/types";
+import type { BookLoan, FineStatus, FineType, LoanStatus, PaymentGateway, PaymentStatus, PaymentType, Refund, RefundStatus } from "@/lib/api/types";
 
 /* Every status word the library uses, in one place, so a loan is never "Late" on one page and "Overdue" on another. */
 
@@ -14,7 +14,7 @@ export const LOAN_STATUS: Record<LoanStatus, { label: string; tone: Tone }> = {
 /** Still out, and so can be renewed, returned or reported lost. */
 export const isOpenLoan = (loan: Pick<BookLoan, "status">) => loan.status === "CHECKED_OUT" || loan.status === "OVERDUE";
 
-/** The status column can lag: a CHECKED_OUT loan past its due date is overdue (the API's `overdue` flag says so). */
+/** The status column can lag a few minutes behind: a CHECKED_OUT loan past its due date is overdue (the API's `overdue` flag says so). */
 export function loanStatus(loan: Pick<BookLoan, "status" | "overdue">): LoanStatus {
   return isOpenLoan(loan) && loan.overdue ? "OVERDUE" : loan.status;
 }
@@ -51,6 +51,23 @@ export const PAYMENT_STATUS: Record<PaymentStatus, { label: string; tone: Tone }
 
 export function PaymentBadge({ status }: { status: PaymentStatus }) {
   return <Badge tone={PAYMENT_STATUS[status].tone}>{PAYMENT_STATUS[status].label}</Badge>;
+}
+
+/** How a refund went, or goes, back to the member. */
+export function refundRoute({ method, paymentGateway }: Pick<Refund, "method" | "paymentGateway">) {
+  if (!paymentGateway) return "at the desk";
+  return method === "GATEWAY" ? `through ${GATEWAY[paymentGateway]}` : "another way";
+}
+
+export const REFUND_STATUS: Record<RefundStatus, { label: string; tone: Tone }> = {
+  PENDING: { label: "Waiting", tone: "warn" },
+  PROCESSING: { label: "On its way", tone: "warn" },
+  COMPLETED: { label: "Refunded", tone: "ok" },
+  FAILED: { label: "Failed", tone: "danger" },
+};
+
+export function RefundBadge({ status }: { status: RefundStatus }) {
+  return <Badge tone={REFUND_STATUS[status].tone}>{REFUND_STATUS[status].label}</Badge>;
 }
 
 export const PAYMENT_TYPE: Record<PaymentType, string> = {

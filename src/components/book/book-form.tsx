@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { booksApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { BookResponse, CreateBookRequest, UpdateBookRequest } from "@/lib/api/types";
-import { bookSchema, type BookFormValues } from "@/lib/validation";
+import { bookSchema, bookUpdateSchema, type BookFormValues } from "@/lib/validation";
 import { applyFieldErrors, queryKeys, useGenreOptions } from "@/lib/hooks";
 import { todayIso } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -76,7 +76,7 @@ export function BookForm({ book }: { book?: BookResponse }) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const { register, handleSubmit, control, formState, setError, setValue, reset } = useForm<BookFormValues>({
-    resolver: zodResolver(bookSchema),
+    resolver: zodResolver(isEdit ? bookUpdateSchema : bookSchema),
     defaultValues: toDefaults(book),
     mode: "onTouched",
   });
@@ -172,7 +172,7 @@ export function BookForm({ book }: { book?: BookResponse }) {
 
         <Section title="Holdings">
           <Field label="Total copies" error={errors.totalCopies?.message}>
-            <Input type="number" min={1} inputMode="numeric" className="tnum" {...register("totalCopies", numberOpts)} />
+            <Input type="number" min={isEdit ? 0 : 1} inputMode="numeric" className="tnum" {...register("totalCopies", numberOpts)} />
           </Field>
           <Field label="Available now" error={errors.availableCopies?.message} hint="Can't be more than the total">
             <Input type="number" min={0} inputMode="numeric" className="tnum" {...register("availableCopies", numberOpts)} />

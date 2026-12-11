@@ -14,9 +14,12 @@ export function availabilityTone(b: Pick<BookResponse, "availableCopies" | "tota
   return "ok" as const;
 }
 
+/** Lost and damaged copies come off the total, so a book can be left with none. */
+const noneAvailable = (b: Pick<BookResponse, "totalCopies">) => (b.totalCopies === 0 ? "No copies left" : "All copies out");
+
 export function AvailabilityLabel({ book }: { book: Pick<BookResponse, "availableCopies" | "totalCopies" | "active"> }) {
   if (!book.active) return <Badge tone="neutral">Withdrawn</Badge>;
-  if (book.availableCopies === 0) return <Badge tone="danger">All copies out</Badge>;
+  if (book.availableCopies === 0) return <Badge tone="danger">{noneAvailable(book)}</Badge>;
   return (
     <Badge tone={availabilityTone(book)}>
       <span className="tnum">
@@ -30,7 +33,7 @@ export function AvailabilityLabel({ book }: { book: Pick<BookResponse, "availabl
 /** The same, in plain words: a grid of twenty coloured badges would shout over the covers. */
 function AvailabilityText({ book }: { book: Pick<BookResponse, "availableCopies" | "totalCopies" | "active"> }) {
   if (!book.active) return <span className="text-muted">Withdrawn</span>;
-  if (book.availableCopies === 0) return <span className="text-danger">All copies out</span>;
+  if (book.availableCopies === 0) return <span className="text-danger">{noneAvailable(book)}</span>;
   return (
     <span className={cn("tnum", availabilityTone(book) === "warn" ? "text-warn" : "text-ink-soft")}>
       {book.availableCopies} of {book.totalCopies} available

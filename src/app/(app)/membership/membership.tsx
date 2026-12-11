@@ -7,7 +7,7 @@ import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { paymentsApi, plansApi, subscriptionsApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { PaymentGateway, Subscription, SubscriptionPlan } from "@/lib/api/types";
-import { queryKeys, useMySubscription } from "@/lib/hooks";
+import { queryKeys, useFinePolicy, useMySubscription } from "@/lib/hooks";
 import { fromOrder, usePendingPayments, type PendingPayment } from "@/lib/pending-payment";
 import { cn, formatDate, formatMoney, plural } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ export function Membership() {
   const sub = subscription.data ?? null;
   const { membership: reserved, save } = usePendingPayments();
   const { leaving, leave } = useLeaveForPayment();
+  const { paymentMinutes } = useFinePolicy();
   const [joining, setJoining] = useState<Joining | null>(null);
 
   const join = useMutation({
@@ -58,7 +59,7 @@ export function Membership() {
         setJoining((j) => j && { ...j, subscriptionId });
       }
       const order = await paymentsApi.forSubscription(subscriptionId, gateway);
-      save(fromOrder({ ...base, subscriptionId }, order));
+      save(fromOrder({ ...base, subscriptionId, minutes: paymentMinutes }, order));
       if (!leave(order.paymentUrl)) throw new Error(UNSAFE_PAGE);
     },
   });

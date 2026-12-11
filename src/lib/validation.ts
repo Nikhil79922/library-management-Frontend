@@ -74,48 +74,51 @@ const intField = (label: string, min: number, max = JAVA_INT_MAX) =>
     .min(min, `${label} must be at least ${min}`)
     .max(max, `${label} cannot exceed ${max.toLocaleString("en")}`);
 
-export const bookSchema = z
-  .object({
-    isbn: z
-      .string()
-      .trim()
-      .min(1, "ISBN is required")
-      .regex(/^(?:[0-9]{9}[0-9X]|[0-9]{13})$/, "Use ISBN-10 or ISBN-13 digits, without hyphens"),
-    title: z.string().trim().min(2, "Title must be 2–200 characters").max(200, "Title must be 2–200 characters"),
-    author: z.string().trim().min(2, "Author must be 2–150 characters").max(150, "Author must be 2–150 characters"),
-    genreId: z.number({ error: "Choose a genre" }).int().positive("Choose a genre"),
-    publisher: optionalTrimmed(150, "Publisher"),
-    publishedDate: z
-      .string()
-      .min(1, "Published date is required")
-      .refine(isIsoDate, "Use a real date in the YYYY-MM-DD format")
-      .refine((v) => v <= todayIso(), "Published date can't be in the future"),
-    language: z.string().trim().min(1, "Language is required").max(50, "Language must not exceed 50 characters"),
-    pages: intField("Pages", 1, 100000),
-    description: z
-      .string()
-      .trim()
-      .min(10, "Description must be 10–2,000 characters")
-      .max(2000, "Description must be 10–2,000 characters"),
-    totalCopies: intField("Total copies", 1),
-    availableCopies: intField("Available copies", 0),
-    price: z
-      .number({ error: "Price is required" })
-      .gt(0, "Price must be greater than 0")
-      .refine((v) => /^\d{1,10}(\.\d{1,2})?$/.test(String(v)), "Use up to 10 digits and 2 decimal places"),
-    coverImageUrl: z
-      .string()
-      .trim()
-      .max(500, "Cover image URL must not exceed 500 characters")
-      .refine((v) => v === "" || /^https?:\/\//i.test(v), "Use a full http(s) URL")
-      .optional()
-      .or(z.literal("")),
-    active: z.boolean().optional(),
-  })
-  .refine((b) => b.availableCopies <= b.totalCopies, {
-    path: ["availableCopies"],
-    message: "Available copies can't exceed total copies",
-  });
+const bookFields = z.object({
+  isbn: z
+    .string()
+    .trim()
+    .min(1, "ISBN is required")
+    .regex(/^(?:[0-9]{9}[0-9X]|[0-9]{13})$/, "Use ISBN-10 or ISBN-13 digits, without hyphens"),
+  title: z.string().trim().min(2, "Title must be 2–200 characters").max(200, "Title must be 2–200 characters"),
+  author: z.string().trim().min(2, "Author must be 2–150 characters").max(150, "Author must be 2–150 characters"),
+  genreId: z.number({ error: "Choose a genre" }).int().positive("Choose a genre"),
+  publisher: optionalTrimmed(150, "Publisher"),
+  publishedDate: z
+    .string()
+    .min(1, "Published date is required")
+    .refine(isIsoDate, "Use a real date in the YYYY-MM-DD format")
+    .refine((v) => v <= todayIso(), "Published date can't be in the future"),
+  language: z.string().trim().min(1, "Language is required").max(50, "Language must not exceed 50 characters"),
+  pages: intField("Pages", 1, 100000),
+  description: z
+    .string()
+    .trim()
+    .min(10, "Description must be 10–2,000 characters")
+    .max(2000, "Description must be 10–2,000 characters"),
+  totalCopies: intField("Total copies", 1),
+  availableCopies: intField("Available copies", 0),
+  price: z
+    .number({ error: "Price is required" })
+    .gt(0, "Price must be greater than 0")
+    .refine((v) => /^\d{1,10}(\.\d{1,2})?$/.test(String(v)), "Use up to 10 digits and 2 decimal places"),
+  coverImageUrl: z
+    .string()
+    .trim()
+    .max(500, "Cover image URL must not exceed 500 characters")
+    .refine((v) => v === "" || /^https?:\/\//i.test(v), "Use a full http(s) URL")
+    .optional()
+    .or(z.literal("")),
+  active: z.boolean().optional(),
+});
+
+const availableWithinTotal = (b: { availableCopies: number; totalCopies: number }) => b.availableCopies <= b.totalCopies;
+const tooManyAvailable = { path: ["availableCopies"], message: "Available copies can't exceed total copies" };
+
+export const bookSchema = bookFields.refine(availableWithinTotal, tooManyAvailable);
+
+/** A book already in the catalogue can be down to none, once every copy is lost or damaged. */
+export const bookUpdateSchema = bookFields.extend({ totalCopies: intField("Total copies", 0) }).refine(availableWithinTotal, tooManyAvailable);
 
 export type BookFormValues = z.infer<typeof bookSchema>;
 

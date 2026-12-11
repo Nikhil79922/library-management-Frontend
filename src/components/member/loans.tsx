@@ -7,7 +7,7 @@ import { loansApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { BookLoan, BookResponse } from "@/lib/api/types";
 import { queryKeys } from "@/lib/hooks";
-import { cn, daysUntil, dueLabel, formatDate } from "@/lib/utils";
+import { cn, daysUntil, dueLabel, formatDate, formatMoney } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CoverSource } from "@/components/motion/cover-morph";
 import { BookCover } from "@/components/book/book-cover";
@@ -123,7 +123,7 @@ export function OpenLoan({ loan, book, large, index = 0 }: { loan: BookLoan; boo
           <div className="mt-4 flex min-h-11 flex-wrap items-center justify-between gap-x-5 gap-y-3">
             <p className="text-sm text-muted">
               {loan.overdue
-                ? "Return it to the desk before you borrow again"
+                ? `Return it to the desk before you borrow again. The fine is ${formatMoney(loan.estimatedFine)} so far`
                 : loan.renewalCount >= loan.maxRenewalCount
                   ? "No renewals left"
                   : `${loan.renewalCount} of ${loan.maxRenewalCount} renewals used`}

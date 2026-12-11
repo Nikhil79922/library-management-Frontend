@@ -14,7 +14,7 @@ import type { BookLoan, BookResponse, PageResponse, UserResponse } from "@/lib/a
 import { useBooksById } from "@/lib/hooks";
 import { queryKeys } from "@/lib/query-config";
 import { cn, dueLabel, formatDate, formatMoney } from "@/lib/utils";
-import { FineActions, useFineSettlement } from "./fine-list";
+import { FineActions, FineAmountNote, useFineSettlement, type AskFine } from "./fine-list";
 import { useLoanActions } from "./loan-dialogs";
 import { MemberLink, useMembersById } from "./members";
 
@@ -75,6 +75,7 @@ export function LoanList({
             grid={grid}
             onCheckIn={() => actions.ask({ kind: "checkIn", loan, book: books.get(loan.bookId) })}
             onLost={() => actions.ask({ kind: "lost", loan, book: books.get(loan.bookId) })}
+            onFound={() => actions.ask({ kind: "found", loan, book: books.get(loan.bookId) })}
             askFine={settlement.ask}
           />
         )}
@@ -85,8 +86,6 @@ export function LoanList({
   );
 }
 
-type AskFine = ReturnType<typeof useFineSettlement>["ask"];
-
 function LoanRow({
   loan,
   book,
@@ -95,6 +94,7 @@ function LoanRow({
   grid,
   onCheckIn,
   onLost,
+  onFound,
   askFine,
 }: {
   loan: BookLoan;
@@ -104,6 +104,7 @@ function LoanRow({
   grid: string;
   onCheckIn: () => void;
   onLost: () => void;
+  onFound: () => void;
   askFine: AskFine;
 }) {
   const [open, setOpen] = useState(false);
@@ -131,19 +132,28 @@ function LoanRow({
             {formatDate(loan.dueDate)}
           </p>
           {isOut && <p className={cn("leading-5", loan.overdue ? "text-danger" : "text-muted")}>{dueLabel(loan.dueDate)}</p>}
+          {isOut && loan.estimatedFine > 0 && <p className="leading-5 text-muted">{formatMoney(loan.estimatedFine)} fine</p>}
           {loan.actualReturnDate && <p className="leading-5 text-muted">Back {formatDate(loan.actualReturnDate)}</p>}
         </div>
         <div className="absolute right-0 top-0.5 md:static md:mt-0.5">
           <LoanBadge loan={loan} />
         </div>
-        {isOut && (
+        {(isOut || loan.status === "LOST") && (
           <div className="mt-4 flex flex-wrap items-center gap-2 md:order-last md:col-span-full xl:order-none xl:col-span-1 xl:mt-0 xl:justify-end">
-            <Button size="sm" variant="secondary" aria-label={`Check in ${title}`} onClick={onCheckIn}>
-              Check in
-            </Button>
-            <Button size="sm" variant="quiet-danger" aria-label={`Report lost: ${title}`} onClick={onLost}>
-              Report lost
-            </Button>
+            {isOut ? (
+              <>
+                <Button size="sm" variant="secondary" aria-label={`Check in ${title}`} onClick={onCheckIn}>
+                  Check in
+                </Button>
+                <Button size="sm" variant="quiet-danger" aria-label={`Report lost: ${title}`} onClick={onLost}>
+                  Report lost
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="secondary" aria-label={`Mark found: ${title}`} onClick={onFound}>
+                Mark found
+              </Button>
+            )}
           </div>
         )}
         {/* Bottom right on phones, level with the buttons; its own last column from md up. */}
@@ -212,7 +222,10 @@ function LoanDetails({ loan, askFine }: { loan: BookLoan; askFine: AskFine }) {
             {fines.data.map((fine) => (
               <li key={fine.id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 py-2.5">
                 <span className="min-w-20 text-ink-soft">{FINE_TYPE[fine.type]}</span>
-                <span className="min-w-14 text-ink tnum">{formatMoney(fine.amount)}</span>
+                <span className="min-w-14 text-ink tnum">
+                  {formatMoney(fine.amount)}
+                  <FineAmountNote fine={fine} />
+                </span>
                 <FineBadge status={fine.status} />
                 <span className="sm:ml-auto">
                   <FineActions fine={fine} ask={askFine} />

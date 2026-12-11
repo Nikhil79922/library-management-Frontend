@@ -33,7 +33,7 @@ export function DeskFines() {
     <>
       <PageHeader
         title="Fines"
-        description="A member with an unpaid fine can’t borrow or renew. Take payment at the desk, or waive it."
+        description="A member with an unpaid fine can’t borrow or renew. Take payment at the desk, all at once or in parts, or waive it."
         actions={
           <SortSelect
             label="Sort fines"

@@ -5,7 +5,7 @@ import { queryOptions, useQueries, useQuery, useQueryClient, type QueryClient } 
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import { allPages, booksApi, finesApi, genresApi, loansApi, subscriptionsApi } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/client";
-import type { BookResponse, GenreResponse, PageResponse } from "@/lib/api/types";
+import type { BookResponse, FinePolicy, GenreResponse, PageResponse } from "@/lib/api/types";
 import { useSession } from "@/lib/auth/use-session";
 import { queryKeys, staleTimes } from "@/lib/query-config";
 
@@ -47,7 +47,22 @@ export function useMyFineSummary() {
   return useQuery({ queryKey: [...queryKeys.fines, "me", "summary"], queryFn: finesApi.mySummary, enabled: status === "authenticated" });
 }
 
-/** Loans still out. The status column may lag behind, so anything CHECKED_OUT or OVERDUE counts. */
+/** The backend's own defaults, shown until it answers. */
+export const DEFAULT_POLICY: FinePolicy = { finePerDay: 5, maxOverdueFine: 500, renewalExtensionDays: 7, maxRenewals: 2, paymentMinutes: 30 };
+
+/** Late fees, renewals and payment time. Staff can change them, so no page should spell the numbers out. */
+export function useFinePolicy(): FinePolicy {
+  const { status } = useSession();
+  const { data } = useQuery({
+    queryKey: queryKeys.finePolicy,
+    queryFn: finesApi.policy,
+    enabled: status === "authenticated",
+    staleTime: staleTimes.policy,
+  });
+  return data ?? DEFAULT_POLICY;
+}
+
+/** Loans still out: on time or overdue. */
 export function useMyOpenLoans() {
   const { status } = useSession();
   return useQuery({

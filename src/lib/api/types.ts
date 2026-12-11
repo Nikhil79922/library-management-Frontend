@@ -213,6 +213,8 @@ export interface BookLoan {
   notes: string | null;
   overdue: boolean;
   overdueDays: number;
+  /** The late fine if the book came back now. 0 when it isn't late. */
+  estimatedFine: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -234,6 +236,15 @@ export interface ReturnLoanRequest {
 export interface MarkLostRequest {
   replacementCharge: number;
   notes?: string;
+}
+
+export interface FoundBookRequest {
+  notes?: string;
+  condition?: BookCondition;
+  /** Required and > 0 when DAMAGED; rejected when GOOD. */
+  damageFine?: number;
+  /** Return what was paid of the replacement charge. What's unpaid is waived either way. */
+  refundReplacement?: boolean;
 }
 
 /**
@@ -264,8 +275,47 @@ export interface Fine {
   reason: string | null;
   settledDate: string | null;
   settlementSource: FineSettlementSource | null;
+  /** The latest online payment, finished or not. */
   paymentId: number | null;
+  paymentStatus: PaymentStatus | null;
+  paidAmount: number;
+  /** What's left to pay. 0 once settled. */
+  outstandingAmount: number;
+  refundedAmount: number;
+  /** Staff only: null on a member's own fines. */
+  waiverReason: string | null;
+  settledById: number | null;
+  settledByName: string | null;
   createdAt: string;
+}
+
+/** One payment, or attempt to pay, towards a fine. Desk payments have no payment id or gateway. */
+export interface FinePayment {
+  id: number;
+  paymentId: number | null;
+  source: FineSettlementSource;
+  paymentGateway: PaymentGateway | null;
+  paymentStatus: PaymentStatus;
+  amount: number;
+  /** What it paid off: 0 until it's confirmed. */
+  appliedAmount: number;
+  refundedAmount: number;
+  transactionId: string | null;
+  createdAt: string;
+}
+
+export interface FineHistory {
+  payments: FinePayment[];
+  refunds: Refund[];
+}
+
+export interface FinePolicy {
+  finePerDay: number;
+  maxOverdueFine: number;
+  renewalExtensionDays: number;
+  maxRenewals: number;
+  /** How long an unfinished payment stays open. */
+  paymentMinutes: number;
 }
 
 export interface FineSummary {
@@ -274,10 +324,10 @@ export interface FineSummary {
   borrowingBlocked: boolean;
 }
 
-/** Send either fineIds or payAllPending, never both. */
+/** Send either fineIds or payAllPending, never both. `amount` pays part of a single fine. */
 export type CreateFinePaymentRequest =
-  | { paymentGateway: PaymentGateway; fineIds: number[] }
-  | { paymentGateway: PaymentGateway; payAllPending: true };
+  | { paymentGateway: PaymentGateway; fineIds: number[]; amount?: number }
+  | { paymentGateway: PaymentGateway; payAllPending: true; amount?: number };
 
 /* ---------- Payments ---------- */
 
@@ -310,6 +360,8 @@ export interface PaymentVerificationResult {
   paymentStatus: PaymentStatus;
   amount: number;
   currency: string;
+  /** Above 0 when the money wasn't needed after all and is on its way back. */
+  refundedAmount: number;
 }
 
 export interface Payment {
@@ -320,6 +372,7 @@ export interface Payment {
   paymentGateway: PaymentGateway;
   paymentStatus: PaymentStatus;
   amount: number;
+  refundedAmount: number;
   currency: string;
   transactionId: string;
   gatewayPaymentId: string | null;
@@ -327,6 +380,27 @@ export interface Payment {
   failureReason: string | null;
   initiatedPaymentAt: string | null;
   completedPaymentAt: string | null;
+}
+
+export type RefundStatus = "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+
+export interface Refund {
+  id: number;
+  userId: number;
+  paymentId: number | null;
+  fineId: number | null;
+  amount: number;
+  currency: string;
+  /** DESK also covers an online refund that failed and was given back another way. */
+  method: "GATEWAY" | "DESK";
+  status: RefundStatus;
+  paymentGateway: PaymentGateway | null;
+  /** Staff only, as is failureReason. */
+  reason: string | null;
+  failureReason: string | null;
+  gatewayRefundId: string | null;
+  createdAt: string;
+  completedAt: string | null;
 }
 
 /* ---------- Subscriptions ---------- */

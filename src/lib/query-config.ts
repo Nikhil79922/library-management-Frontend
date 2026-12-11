@@ -21,6 +21,8 @@ export const queryKeys = {
   /** Everything about the signed-in member's borrowing. */
   loans: ["loans"] as const,
   fines: ["fines"] as const,
+  /** Not under `fines`: settling a fine doesn't change the rules. */
+  finePolicy: ["fine-policy"] as const,
   mySubscription: ["subscriptions", "me"] as const,
   subscriptions: ["subscriptions"] as const,
   plans: ["plans"] as const,
@@ -38,6 +40,8 @@ export const staleTimes = {
   book: 60_000,
   /** Genres change rarely and every genre mutation invalidates them. */
   genres: 5 * 60_000,
+  /** Library rules change with a deploy, if ever. */
+  policy: 60 * 60_000,
 } as const;
 
 /** Per-prefix defaults, so individual queries don't have to repeat their stale time. */

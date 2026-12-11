@@ -334,9 +334,7 @@ function MemberLoans({ id }: { id: number }) {
   const q = { page, size: PAGE_SIZE, sort: tab === "OVERDUE" ? "dueDate,asc" : "checkoutDate,desc" };
   const query = useQuery({
     queryKey: [...queryKeys.loans, "user", id, { tab, ...q }],
-    queryFn: () =>
-      // Stored statuses can lag behind the due date, so "overdue" is asked for by date rather than by status.
-      tab === "OVERDUE" ? loansApi.search({ userId: id, overdue: true }, q) : loansApi.forUser(id, tab === "all" ? undefined : tab, q),
+    queryFn: () => loansApi.forUser(id, tab === "all" ? undefined : tab, q),
     placeholderData: keepPreviousData,
   });
   const goTo = (p: number) => list.goTo(p, { key: "loansPage" });

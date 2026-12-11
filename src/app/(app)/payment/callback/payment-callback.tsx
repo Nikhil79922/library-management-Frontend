@@ -45,7 +45,8 @@ export function PaymentCallback() {
   // Kept from the first render: the parameters leave the address bar once they've been used.
   const [returned] = useState(() => readParams(new URLSearchParams(params.toString())));
   const { membership, fine, clear } = usePendingPayments();
-  const [kind] = useState(() => [membership, fine].find((p) => p && p.transactionId === returned.request?.transactionId)?.kind);
+  const [record] = useState(() => [membership, fine].find((p) => p && p.transactionId === returned.request?.transactionId));
+  const kind = record?.kind;
   const refresh = useRefreshAfterPayment();
 
   const paid = returned.status?.toLowerCase() === "paid";
@@ -124,7 +125,19 @@ export function PaymentCallback() {
     );
   }
 
-  const received = `${formatMoney(verify.data.amount, verify.data.currency?.toUpperCase())} received.`;
+  const currency = verify.data.currency?.toUpperCase();
+  const received = `${formatMoney(verify.data.amount, currency)} received.`;
+  // It came too late: what it was for had been settled some other way.
+  if (verify.data.refundedAmount > 0) {
+    return (
+      <PaymentOutcome state="done" lines={["Money on", "its way back"]} actions={<BothLinks />}>
+        <p>
+          {received} You didn’t need to pay {verify.data.refundedAmount < verify.data.amount ? `${formatMoney(verify.data.refundedAmount, currency)} of it` : "it"}{" "}
+          any more, so that’s being refunded to where you paid from. Banks usually take 5 to 7 working days.
+        </p>
+      </PaymentOutcome>
+    );
+  }
   if (kind === "membership") {
     return (
       <PaymentOutcome
@@ -146,7 +159,7 @@ export function PaymentCallback() {
   return (
     <PaymentOutcome
       state="done"
-      lines={kind === "fine" ? ["Fines", "paid"] : ["Payment", "received"]}
+      lines={kind === "fine" && !record?.part ? ["Fines", "paid"] : ["Payment", "received"]}
       actions={
         kind === "fine" ? (
           <>
@@ -160,7 +173,10 @@ export function PaymentCallback() {
         )
       }
     >
-      <p>{received}</p>
+      <p>
+        {received}
+        {record?.part && " Your fines page shows what’s left to pay."}
+      </p>
     </PaymentOutcome>
   );
 }

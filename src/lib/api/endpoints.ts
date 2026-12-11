@@ -8,8 +8,11 @@ import type {
   CreateFinePaymentRequest,
   CreateLoanRequest,
   Fine,
+  FineHistory,
+  FinePolicy,
   FineStatus,
   FineSummary,
+  FoundBookRequest,
   GenreRequest,
   GenreResponse,
   LoanSearchParams,
@@ -21,7 +24,10 @@ import type {
   PaymentGateway,
   PaymentOrder,
   PaymentVerificationResult,
+  PaymentType,
   PaymentVerifyRequest,
+  Refund,
+  RefundStatus,
   RegisterPhoneRequest,
   RegisterRequest,
   RegistrationResponse,
@@ -152,6 +158,7 @@ export const loansApi = {
     api<BookLoan>(`/admin/book-loans/users/${userId}`, { method: "POST", body }),
   checkIn: (id: number, body: ReturnLoanRequest) => api<BookLoan>(`/admin/book-loans/${id}/return`, { method: "PATCH", body }),
   markLost: (id: number, body: MarkLostRequest) => api<BookLoan>(`/admin/book-loans/${id}/lost`, { method: "PATCH", body }),
+  markFound: (id: number, body: FoundBookRequest) => api<BookLoan>(`/admin/book-loans/${id}/found`, { method: "PATCH", body }),
 };
 
 /* ---------------- Fines ---------------- */
@@ -159,6 +166,8 @@ export const loansApi = {
 export const finesApi = {
   mine: (status: FineStatus | undefined, q: PageQuery = {}) => api<PageResponse<Fine>>("/fines/me", { query: { status, ...q } }),
   mySummary: () => api<FineSummary>("/fines/me/summary"),
+  myHistory: (id: number) => api<FineHistory>(`/fines/${id}/history`),
+  policy: () => api<FinePolicy>("/fines/policy"),
   pay: (body: CreateFinePaymentRequest) => api<PaymentOrder>("/fines/pay", { method: "POST", body }),
 
   all: (status: FineStatus | undefined, q: PageQuery = {}) => api<PageResponse<Fine>>("/admin/fines", { query: { status, ...q } }),
@@ -166,8 +175,12 @@ export const finesApi = {
     api<PageResponse<Fine>>(`/admin/fines/users/${userId}`, { query: { status, ...q } }),
   userSummary: (userId: number) => api<FineSummary>(`/admin/fines/users/${userId}/summary`),
   forLoan: (loanId: number) => api<Fine[]>(`/admin/fines/loans/${loanId}`),
-  markPaid: (id: number) => api<Fine>(`/admin/fines/${id}/pay`, { method: "PATCH" }),
-  waive: (id: number) => api<Fine>(`/admin/fines/${id}/waive`, { method: "PATCH" }),
+  history: (id: number) => api<FineHistory>(`/admin/fines/${id}/history`),
+  /** Money taken at the desk. The fine is settled once nothing is owed. */
+  takePayment: (id: number, amount: number) => api<Fine>(`/admin/fines/${id}/pay`, { method: "PATCH", body: { amount } }),
+  waive: (id: number, reason: string) => api<Fine>(`/admin/fines/${id}/waive`, { method: "PATCH", body: { reason } }),
+  refund: (id: number, amount: number, reason: string) =>
+    api<Fine>(`/admin/fines/${id}/refund`, { method: "POST", body: { amount, reason } }),
 };
 
 /* ---------------- Plans, subscriptions, payments ---------------- */
@@ -203,7 +216,13 @@ export const paymentsApi = {
       body: { paymentType: "MEMBERSHIP", paymentGateway },
     }),
   verify: (body: PaymentVerifyRequest) => api<PaymentVerificationResult>("/payments/verify", { method: "POST", body }),
-  all: (q: PageQuery = {}) => api<PageResponse<Payment>>("/admin/payments", { query: { ...q } }),
+  all: (paymentType: PaymentType | undefined, q: PageQuery = {}) =>
+    api<PageResponse<Payment>>("/admin/payments", { query: { paymentType, ...q } }),
+  refunds: (status: RefundStatus | undefined, q: PageQuery = {}) =>
+    api<PageResponse<Refund>>("/admin/payments/refunds", { query: { status, ...q } }),
+  retryRefund: (id: number) => api<Refund>(`/admin/payments/refunds/${id}/retry`, { method: "PATCH" }),
+  /** The money went back some other way. Only for a refund that failed. */
+  completeRefund: (id: number) => api<Refund>(`/admin/payments/refunds/${id}/complete`, { method: "PATCH" }),
 };
 
 /* ---------------- Users (admin) ---------------- */

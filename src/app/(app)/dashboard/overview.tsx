@@ -196,10 +196,15 @@ function DeskOpening() {
     },
   });
   const overdue = useQuery({ queryKey: [...queryKeys.loans, "count", "overdue"], queryFn: () => countOf(loansApi.overdue) });
-  const onLoan = useQuery({
+  const onTime = useQuery({
     queryKey: [...queryKeys.loans, "count", "checked-out"],
     queryFn: () => countOf((q) => loansApi.search({ status: "CHECKED_OUT" }, q)),
   });
+  // The API counts a late book as overdue only, but it's still out.
+  const onLoan = {
+    data: onTime.data === undefined || overdue.data === undefined ? undefined : onTime.data + overdue.data,
+    isError: onTime.isError || overdue.isError,
+  };
   const fines = useQuery({ queryKey: [...queryKeys.fines, "count", "pending"], queryFn: () => countOf((q) => finesApi.all("PENDING", q)) });
   const members = useQuery({ queryKey: [...queryKeys.users, "count"], queryFn: () => countOf(usersApi.list) });
 
