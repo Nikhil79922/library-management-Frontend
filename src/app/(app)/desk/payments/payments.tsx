@@ -7,16 +7,17 @@ import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { CopyText } from "@/components/desk/copy-text";
 import { MemberLink, useMembersById } from "@/components/desk/members";
 import { DESK_PAGE_SIZE, useClampPage, useListParams } from "@/components/desk/use-list-params";
-import { FilterTabs, Listing } from "@/components/library/listing";
+import { FilterTabs } from "@/components/library/listing";
 import { GATEWAY, PAYMENT_TYPE, PaymentBadge, RefundBadge, refundRoute } from "@/components/library/status";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DataTable, type Column } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api/client";
 import { paymentsApi } from "@/lib/api/endpoints";
 import type { Payment, PaymentType, Refund } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-config";
-import { cn, formatDate, formatMoney } from "@/lib/utils";
+import { formatDate, formatMoney } from "@/lib/utils";
 
 const TABS = [
   { value: "all", label: "All" },
@@ -27,9 +28,6 @@ const TABS = [
 ] as const satisfies ReadonlyArray<{ value: PaymentType | "all" | "refunds" | "failed"; label: string }>;
 type Tab = (typeof TABS)[number]["value"];
 type RefundTab = Extract<Tab, "refunds" | "failed">;
-
-const grid =
-  "md:grid md:grid-cols-[7rem_minmax(0,1.2fr)_minmax(0,1fr)_7rem_6rem] md:items-start md:gap-x-6 xl:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,0.9fr)_7.5rem_6.5rem_minmax(0,1.6fr)]";
 
 export function Payments() {
   const list = useListParams();
@@ -44,26 +42,36 @@ export function Payments() {
         value={tab}
         options={TABS}
         onChange={(v) => list.set({ show: v === "all" ? null : v, page: null })}
+        className="mb-4"
       />
       {tab === "refunds" || tab === "failed" ? <RefundList key="refunds" tab={tab} /> : <PaymentList key="payments" tab={tab} />}
     </>
   );
 }
 
-function Columns({ last }: { last: string }) {
+const timeFmt = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });
+
+/** The day, and the time quieter after it; the time drops under the day when the table is short of room. */
+function When({ at }: { at: string | null }) {
+  const d = at ? new Date(at) : null;
   return (
-    <div className={grid}>
-      <span>Date</span>
-      <span>Member</span>
-      <span>For</span>
-      <span>Status</span>
-      <span className="text-right">Amount</span>
-      <span className="hidden xl:block xl:pl-6">{last}</span>
-    </div>
+    <span className="inline-flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap tnum">
+      <span>{formatDate(at)}</span>
+      {d && !Number.isNaN(d.getTime()) && <span className="text-[0.8125rem] text-muted">{timeFmt.format(d)}</span>}
+    </span>
   );
 }
 
-const amountCell = "absolute right-0 top-5 text-right leading-6 text-ink tnum md:static";
+/** Long names are cut short so a row stays one line high. */
+const memberCell = "max-w-[13rem] whitespace-nowrap [&>span]:truncate";
+
+const None = () => <span className="text-muted">—</span>;
+
+/** Why the gateway said no. */
+const Failure = ({ reason }: { reason: string | null }) =>
+  reason ? <p className="mt-0.5 max-w-80 whitespace-normal text-[0.8125rem] leading-5 text-danger wrap-break-word">{reason}</p> : null;
+
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function PaymentList({ tab }: { tab: Exclude<Tab, RefundTab> }) {
   const list = useListParams();
@@ -77,35 +85,49 @@ function PaymentList({ tab }: { tab: Exclude<Tab, RefundTab> }) {
   useClampPage(query.data, query.isPlaceholderData, page, (p) => list.goTo(p));
   const members = useMembersById((query.data?.content ?? []).map((p) => p.userId));
 
+  const columns: Column<Payment>[] = [
+    { key: "date", header: "Date", cell: (p) => <When at={p.initiatedPaymentAt ?? p.completedPaymentAt} /> },
+    { key: "member", header: "Member", cell: (p) => <MemberLink id={p.userId} member={members.get(p.userId)} className={memberCell} /> },
+    { key: "type", header: "Type", cell: (p) => PAYMENT_TYPE[p.paymentType] },
+    { key: "gateway", header: "Gateway", cell: (p) => GATEWAY[p.paymentGateway] },
+    { key: "status", header: "Status", cell: (p) => <PaymentBadge status={p.paymentStatus} /> },
+    { key: "amount", header: "Amount", align: "right", cell: (p) => <span className="font-medium text-ink">{formatMoney(p.amount, p.currency)}</span> },
+    {
+      key: "refunded",
+      header: "Refunded",
+      align: "right",
+      cell: (p) =>
+        p.refundedAmount > 0 ? (
+          <span className="whitespace-nowrap">
+            <span className="sr-only">Refund: </span>
+            {formatMoney(p.refundedAmount, p.currency)}
+          </span>
+        ) : (
+          <None />
+        ),
+    },
+    {
+      key: "transaction",
+      header: "Transaction",
+      cell: (p) => (
+        // Room for a whole ID, so it doesn't break mid-way while the table has space.
+        <div className="min-w-44">
+          <CopyText value={p.transactionId} label="transaction ID" />
+          <Failure reason={p.failureReason} />
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <Listing
+    <DataTable
       query={query}
-      scope={tab}
+      columns={columns}
+      caption="Payments"
+      minWidth="min-w-[60rem]"
       noun={["payment", "payments"]}
       empty={{ title: "No payments yet", description: "Online payments for memberships and fines show up here." }}
       onPageChange={(p) => list.goTo(p)}
-      header={<Columns last="Transaction" />}
-      row={(p: Payment) => (
-        <div className={cn("relative py-5", grid)}>
-          <p className="text-sm leading-6 text-muted tnum">{formatDate(p.initiatedPaymentAt ?? p.completedPaymentAt)}</p>
-          <MemberLink id={p.userId} member={members.get(p.userId)} />
-          <div className="min-w-0 leading-6">
-            <p className="text-ink-soft">{PAYMENT_TYPE[p.paymentType]}</p>
-            <p className="text-sm text-muted">with {GATEWAY[p.paymentGateway]}</p>
-          </div>
-          <div className="mt-3 md:mt-0">
-            <PaymentBadge status={p.paymentStatus} />
-          </div>
-          <div className={amountCell}>
-            <p>{formatMoney(p.amount, p.currency)}</p>
-            {p.refundedAmount > 0 && <p className="text-sm leading-5 text-muted">Refund: {formatMoney(p.refundedAmount, p.currency)}</p>}
-          </div>
-          <div className="mt-2 min-w-0 md:col-span-full xl:col-span-1 xl:mt-0 xl:pl-6">
-            <CopyText value={p.transactionId} label="transaction ID" />
-            {p.failureReason && <p className="mt-1 text-sm text-danger wrap-break-word">{p.failureReason}</p>}
-          </div>
-        </div>
-      )}
     />
   );
 }
@@ -150,11 +172,43 @@ function RefundList({ tab }: { tab: RefundTab }) {
     },
   });
 
+  const columns: Column<Refund>[] = [
+    { key: "date", header: "Date", cell: (r) => <When at={r.createdAt} /> },
+    { key: "member", header: "Member", cell: (r) => <MemberLink id={r.userId} member={members.get(r.userId)} className={memberCell} /> },
+    {
+      key: "reason",
+      header: "Reason",
+      cell: (r) => (
+        <div className="min-w-48 max-w-80">
+          <p className="text-ink-soft wrap-break-word">{r.reason ?? "Refund"}</p>
+          <p className="text-[0.8125rem] text-muted">{sentence(refundRoute(r))}</p>
+          {r.status === "FAILED" && <Failure reason={r.failureReason} />}
+        </div>
+      ),
+    },
+    { key: "status", header: "Status", cell: (r) => <RefundBadge status={r.status} /> },
+    { key: "amount", header: "Amount", align: "right", cell: (r) => <span className="font-medium text-ink">{formatMoney(r.amount, r.currency)}</span> },
+    {
+      key: "reference",
+      header: "Reference",
+      cell: (r) =>
+        r.gatewayRefundId ? (
+          <div className="min-w-40">
+            <CopyText value={r.gatewayRefundId} label="refund reference" />
+          </div>
+        ) : (
+          <None />
+        ),
+    },
+  ];
+
   return (
     <>
-      <Listing
+      <DataTable
         query={query}
-        scope={tab}
+        columns={columns}
+        caption={tab === "failed" ? "Failed refunds" : "Refunds"}
+        minWidth="min-w-[60rem]"
         noun={["refund", "refunds"]}
         empty={
           tab === "failed"
@@ -162,49 +216,31 @@ function RefundList({ tab }: { tab: RefundTab }) {
             : { title: "No refunds yet", description: "Refund a fine from the Fines page." }
         }
         onPageChange={(p) => list.goTo(p)}
-        header={<Columns last="Reference" />}
-        row={(r: Refund) => (
-          <div className={cn("relative py-5", grid)}>
-            <p className="text-sm leading-6 text-muted tnum">{formatDate(r.createdAt)}</p>
-            <MemberLink id={r.userId} member={members.get(r.userId)} />
-            <div className="min-w-0 leading-6">
-              <p className="text-ink-soft wrap-break-word">{r.reason ?? "Refund"}</p>
-              <p className="text-sm text-muted">{refundRoute(r)}</p>
+        actions={(r) =>
+          r.status === "FAILED" && (
+            // Side by side when there's room, one above the other when there isn't.
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <Button
+                size="xs"
+                variant="secondary"
+                loading={retry.isPending && retry.variables.id === r.id}
+                aria-label={`Try again: ${formatMoney(r.amount, r.currency)} refund`}
+                onClick={() => retry.mutate(r)}
+              >
+                Try again
+              </Button>
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={retry.isPending && retry.variables.id === r.id}
+                aria-label={`Refunded another way: ${formatMoney(r.amount, r.currency)}`}
+                onClick={() => setSettling(r)}
+              >
+                Refunded another way
+              </Button>
             </div>
-            <div className="mt-3 md:mt-0">
-              <RefundBadge status={r.status} />
-            </div>
-            <p className={amountCell}>{formatMoney(r.amount, r.currency)}</p>
-            <div className="mt-2 min-w-0 empty:hidden md:col-span-full xl:col-span-1 xl:mt-0 xl:pl-6">
-              {r.gatewayRefundId && <CopyText value={r.gatewayRefundId} label="refund reference" />}
-              {r.status === "FAILED" && (
-                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-                  <p className="min-w-0 text-sm text-danger wrap-break-word">{r.failureReason}</p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      loading={retry.isPending && retry.variables.id === r.id}
-                      aria-label={`Try again: ${formatMoney(r.amount, r.currency)} refund`}
-                      onClick={() => retry.mutate(r)}
-                    >
-                      Try again
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={retry.isPending && retry.variables.id === r.id}
-                      aria-label={`Refunded another way: ${formatMoney(r.amount, r.currency)}`}
-                      onClick={() => setSettling(r)}
-                    >
-                      Refunded another way
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+          )
+        }
       />
       <ConfirmDialog
         open={settling !== null}

@@ -7,6 +7,7 @@ import { useMembersById } from "@/components/desk/members";
 import { DESK_PAGE_SIZE, useClampPage, useListParams } from "@/components/desk/use-list-params";
 import { FilterTabs } from "@/components/library/listing";
 import { Button } from "@/components/ui/button";
+import { Toolbar } from "@/components/ui/data-table";
 import { Field, Input, Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/misc";
 import { loansApi } from "@/lib/api/endpoints";
@@ -56,42 +57,54 @@ export function DeskLoans() {
   const book = useBooksById(bookId ? [bookId] : []).get(bookId ?? 0);
   const scope = [userId && `by ${member?.fullName ?? `member ${userId}`}`, bookId && `of ${book?.title ?? `book ${bookId}`}`].filter(Boolean).join(" ");
 
+  const setSort = (value: string) => list.set({ sort: value === defaultSort ? null : value, page: null });
+
   return (
     <>
       <PageHeader title="Loans" description="Check books in as they come back, and report the ones that won’t. Late fines are added for you." />
-      <div className="flex flex-col gap-5 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <IdFilter
-          key={`${userId ?? ""}-${bookId ?? ""}`}
-          userId={userId}
-          bookId={bookId}
-          onApply={(member, book) => list.set({ member, book, page: null })}
-        />
-        <Field label="Sort by" className="sm:w-48">
-          <Select value={sort} onChange={(e) => list.set({ sort: e.target.value === defaultSort ? null : e.target.value, page: null })}>
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
-      <FilterTabs
-        id="desk-loans"
-        label="Loan status"
-        value={status}
-        options={TABS}
-        onChange={(v) => list.set({ status: v === "all" ? null : v, sort: null, page: null })}
-      />
-      {scope && (
-        <p className="pt-5 text-ink-soft" aria-live="polite">
-          Showing loans {scope}
-        </p>
-      )}
       <LoanList
         withMember
         query={query}
         scope={`${status}|${userId ?? ""}|${bookId ?? ""}`}
+        sort={{ value: sort, onChange: setSort }}
+        toolbar={
+          <>
+            <FilterTabs
+              id="desk-loans"
+              label="Loan status"
+              value={status}
+              options={TABS}
+              onChange={(v) => list.set({ status: v === "all" ? null : v, sort: null, page: null })}
+              className="-mt-3 mb-3 px-1 sm:-mx-5 sm:px-2"
+            />
+            <Toolbar
+              className="sm:items-start max-sm:*:w-full"
+              end={
+                <Field label="Sort by" className="w-full sm:w-48">
+                  <Select value={sort} onChange={(e) => setSort(e.target.value)}>
+                    {SORTS.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              }
+            >
+              <IdFilter
+                key={`${userId ?? ""}-${bookId ?? ""}`}
+                userId={userId}
+                bookId={bookId}
+                onApply={(member, book) => list.set({ member, book, page: null })}
+              />
+            </Toolbar>
+            {scope && (
+              <p className="mt-3 text-[0.8125rem] text-ink-soft" aria-live="polite">
+                Showing loans {scope}
+              </p>
+            )}
+          </>
+        }
         empty={
           filtered
             ? { title: "No loans match", description: "Check the member and book IDs, or try another status." }
@@ -125,7 +138,7 @@ function IdFilter({
   return (
     <form
       noValidate
-      className="grid grid-cols-[1fr_1fr_auto] items-end gap-3 sm:flex sm:items-start"
+      className="grid w-full grid-cols-[1fr_1fr_auto] items-start gap-2 sm:flex sm:w-auto"
       onSubmit={(e) => {
         e.preventDefault();
         setTried(true);
@@ -139,11 +152,11 @@ function IdFilter({
       <Field label="Book ID" error={problem(book.trim())} className="sm:w-28">
         <Input inputMode="numeric" className="tnum" value={book} onChange={(e) => setBook(e.target.value)} />
       </Field>
-      <Button type="submit" variant="secondary" className="h-11 sm:mt-6.5">
+      <Button type="submit" variant="secondary" className="mt-6.5">
         Filter
       </Button>
       {(userId || bookId) && (
-        <Button variant="ghost" className="h-11 justify-self-start max-sm:col-span-full sm:mt-6.5" onClick={() => onApply(null, null)}>
+        <Button variant="ghost" className="justify-self-start max-sm:col-span-full sm:mt-6.5" onClick={() => onApply(null, null)}>
           Clear
         </Button>
       )}

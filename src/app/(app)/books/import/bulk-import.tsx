@@ -3,20 +3,19 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { CircleAlert, CircleCheck, Download, FileUp, Upload } from "lucide-react";
+import { Download, FileUp, Upload } from "lucide-react";
 import { BULK_LIMIT, booksApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { BookResponse, CreateBookRequest } from "@/lib/api/types";
 import { bookSchema } from "@/lib/validation";
 import { parseCsv, toCsv } from "@/lib/csv";
 import { queryKeys, useGenreOptions } from "@/lib/hooks";
-import { cn } from "@/lib/utils";
+import { cn, formatPrice, plural } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { FormError, Textarea } from "@/components/ui/field";
-import { Badge, PageHeader, Panel } from "@/components/ui/misc";
-import { BookCover } from "@/components/book/book-cover";
+import { Table, TwoLine, type Column } from "@/components/ui/data-table";
+import { Badge, PageHeader, Panel, PanelHeader } from "@/components/ui/misc";
 
 const COLUMNS = [
   "isbn", "title", "author", "genre", "publisher", "publishedDate", "language",
@@ -88,7 +87,7 @@ export function BulkImport() {
 
   if (created) {
     return (
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+      <>
         <PageHeader
           title={`${created.length} book${created.length === 1 ? "" : "s"} added`}
           description="They're in the catalogue now."
@@ -101,18 +100,11 @@ export function BulkImport() {
             </>
           }
         />
-        <div className="@container">
-          <div className="grid grid-cols-3 gap-4 @lg:grid-cols-4 @lg:gap-5 @2xl:grid-cols-6 @4xl:grid-cols-8">
-            {created.map((b, i) => (
-              <motion.div key={b.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-                <Link href={`/books/${b.id}`} className="group block">
-                  <BookCover title={b.title} author={b.author} genre={b.genreName} seed={`${b.title}|${b.isbn}`} coverImageUrl={b.coverImageUrl} interactive />
-                </Link>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </motion.div>
+        <Panel className="overflow-hidden">
+          <PanelHeader title="Imported books" description={plural(created.length, "book")} />
+          <Table rows={created} columns={createdColumns} caption="Imported books" minWidth="min-w-[760px]" />
+        </Panel>
+      </>
     );
   }
 
@@ -128,119 +120,116 @@ export function BulkImport() {
         }
       />
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem] xl:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
         <div className="min-w-0 space-y-5">
-          <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault();
-              const f = e.dataTransfer.files[0];
-              if (f) void readFile(f);
-            }}
-            className="flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed border-rule-strong bg-surface/60 px-4 py-8 text-center transition-colors hover:border-accent/50 sm:px-6 sm:py-10"
-          >
-            <FileUp className="size-7 text-accent" strokeWidth={1.5} aria-hidden="true" />
-            <div>
-              <p className="font-medium text-ink wrap-anywhere">{fileName ?? "Drop a .csv or .json file here"}</p>
-              <p className="mt-1 text-sm text-muted">or paste rows below</p>
-            </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".csv,.json,text/csv,application/json"
-              className="sr-only"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) void readFile(f);
-                e.target.value = "";
-              }}
-            />
-            <Button variant="secondary" size="sm" className="pointer-coarse:h-11 pointer-coarse:px-4" onClick={() => fileRef.current?.click()}>
-              <Upload className="size-4" /> Choose file
-            </Button>
-          </div>
+          <Panel>
+            <PanelHeader title="Source" description="Upload a file, or paste CSV or JSON rows." />
+            <div className="space-y-4 p-4 sm:p-5">
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const f = e.dataTransfer.files[0];
+                  if (f) void readFile(f);
+                }}
+                className="flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-rule-strong bg-sunk/50 px-4 py-7 text-center transition-colors hover:border-accent/50 sm:flex-row sm:justify-between sm:px-5 sm:py-5 sm:text-left"
+              >
+                <div className="flex min-w-0 flex-col items-center gap-3 sm:flex-row">
+                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-rule bg-surface text-accent shadow-card">
+                    <FileUp className="size-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink wrap-anywhere">{fileName ?? "Drop a .csv or .json file here"}</p>
+                    <p className="text-[0.8125rem] text-muted">or paste rows below</p>
+                  </div>
+                </div>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".csv,.json,text/csv,application/json"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void readFile(f);
+                    e.target.value = "";
+                  }}
+                />
+                <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()}>
+                  <Upload className="size-4" /> Choose file
+                </Button>
+              </div>
 
-          <div>
-            <label htmlFor="bulk-text" className="mb-1.5 block text-sm font-medium text-ink-soft">
-              Rows
-            </label>
-            <Textarea
-              id="bulk-text"
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setFileName(null);
-                setServerError(null);
-              }}
-              rows={8}
-              spellCheck={false}
-              placeholder={`${COLUMNS.join(",")}\n…`}
-              className="font-[ui-monospace,SFMono-Regular,Menlo,monospace] text-base pointer-fine:text-[0.8125rem]"
-            />
-          </div>
+              <div>
+                <label htmlFor="bulk-text" className="mb-1.5 block text-[0.8125rem] font-medium text-ink-soft">
+                  Rows
+                </label>
+                <Textarea
+                  id="bulk-text"
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    setFileName(null);
+                    setServerError(null);
+                  }}
+                  rows={8}
+                  spellCheck={false}
+                  placeholder={`${COLUMNS.join(",")}\n…`}
+                  className="font-mono text-base pointer-fine:text-[0.8125rem]"
+                />
+              </div>
+            </div>
+          </Panel>
 
           <FormError message={parsed.error ?? serverError} />
 
-          <AnimatePresence>
-            {parsed.rows.length > 0 && (
-              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-                <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <h2 className="mr-2 font-display text-xl text-ink">Check your rows</h2>
-                  <Badge tone="accent">{validRows.length} ready</Badge>
-                  {invalidCount > 0 && <Badge tone="danger">{invalidCount} need fixing</Badge>}
-                  {tooMany && <Badge tone="warn">Limit is {BULK_LIMIT} per import</Badge>}
-                </div>
-                <div className="overflow-hidden rounded-lg border border-rule bg-surface">
-                  <ul className="divide-y divide-rule">
-                    {parsed.rows.map((r) => (
-                      <li key={r.index} className="flex gap-3 px-3 py-3 sm:px-4">
-                        {r.errors.length === 0 ? (
-                          <CircleCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-label="Ready" />
-                        ) : (
-                          <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-label="Needs fixing" />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm text-ink wrap-break-word">
-                            <span className="mr-2 text-muted tnum">Row {r.index}</span>
-                            <span className="font-medium">{r.title || "Untitled"}</span>
-                            {r.author && <span className="text-muted"> by {r.author}</span>}
-                          </p>
-                          {r.errors.length > 0 && (
-                            <ul className="mt-1 space-y-0.5 text-xs text-danger wrap-break-word">
-                              {r.errors.map((e) => (
-                                <li key={e}>{e}</li>
-                              ))}
-                            </ul>
-                          )}
-                        </div>
-                        <span className="hidden shrink-0 text-xs text-muted tnum sm:block">{r.isbn}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="mt-5 flex justify-end">
-                  <Button
-                    size="lg"
-                    className="w-full sm:w-auto"
-                    disabled={!canSubmit}
-                    loading={submit.isPending}
-                    onClick={() => {
-                      setServerError(null);
-                      submit.mutate();
-                    }}
-                  >
-                    Import {validRows.length} book{validRows.length === 1 ? "" : "s"}
-                  </Button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {parsed.rows.length > 0 && (
+            <Panel className="overflow-hidden">
+              <PanelHeader
+                title="Check your rows"
+                description="Nothing is saved until every row is ready."
+                actions={
+                  <>
+                    <Badge tone="ok">{validRows.length} ready</Badge>
+                    {invalidCount > 0 && <Badge tone="danger">{invalidCount} need fixing</Badge>}
+                    {tooMany && <Badge tone="warn">Limit is {BULK_LIMIT} per import</Badge>}
+                  </>
+                }
+              />
+              <Table
+                rows={parsed.rows.map((r) => ({ ...r, id: r.index }))}
+                columns={previewColumns}
+                caption="Preview of the import"
+                minWidth="min-w-[760px]"
+              />
+              <div className="flex flex-col gap-3 border-t border-rule px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <p className="text-[0.8125rem] text-muted">
+                  {canSubmit
+                    ? "All rows are ready. The books are added in one go."
+                    : invalidCount > 0
+                      ? "Fix the rows marked in red, then import."
+                      : tooMany
+                        ? `Split the file: at most ${BULK_LIMIT} rows per import.`
+                        : " "}
+                </p>
+                <Button
+                  className="w-full sm:w-auto"
+                  disabled={!canSubmit}
+                  loading={submit.isPending}
+                  onClick={() => {
+                    setServerError(null);
+                    submit.mutate();
+                  }}
+                >
+                  Import {validRows.length} book{validRows.length === 1 ? "" : "s"}
+                </Button>
+              </div>
+            </Panel>
+          )}
         </div>
 
-        <Panel className="h-fit p-5 text-sm">
-          <h2 className="font-display text-lg text-ink">Columns</h2>
-          <p className="mt-1 text-muted">The first CSV row must be the header. JSON should be an array of objects with the same keys.</p>
-          <dl className="mt-4 space-y-2.5">
+        <Panel className="h-fit lg:sticky lg:top-[calc(var(--header)+1.5rem)]">
+          <PanelHeader title="Columns" description="The first CSV row must be the header. JSON should be an array of objects with the same keys." />
+          <dl className="divide-y divide-rule text-sm">
             {[
               ["isbn", "10 or 13 digits"],
               ["title, author", "Required"],
@@ -251,16 +240,17 @@ export function BulkImport() {
               ["price", "e.g. 12.50"],
               ["publisher, coverImageUrl", "Optional"],
             ].map(([k, v]) => (
-              <div key={k}>
-                <dt className="font-medium text-ink-soft">{k}</dt>
-                <dd className="text-muted">{v}</dd>
+              <div key={k} className="px-4 py-2 sm:px-5">
+                <dt className="font-mono text-[0.8125rem] text-ink wrap-anywhere">{k}</dt>
+                <dd className="text-[0.8125rem] text-muted">{v}</dd>
               </div>
             ))}
           </dl>
           {genres.length > 0 && (
-            <>
-              <h3 className="mt-6 font-medium text-ink-soft">Genre codes</h3>
-              <ul className="mt-2 flex flex-wrap gap-1.5 pointer-coarse:gap-2">
+            <div className="border-t border-rule px-4 py-4 sm:px-5">
+              <h3 className="text-[0.8125rem] font-medium text-ink-soft">Genre codes</h3>
+              <p className="text-xs text-muted">Click a code to copy it.</p>
+              <ul className="mt-2.5 flex flex-wrap gap-1.5 pointer-coarse:gap-2">
                 {genres.slice(0, 30).map((g) => (
                   <li key={g.id}>
                     <button
@@ -269,7 +259,7 @@ export function BulkImport() {
                       onClick={() => navigator.clipboard?.writeText(g.code).then(() => toast.success(`Copied ${g.code}`))}
                       // Taller on touch, with a 2px ::after margin so the tap area reaches 44px without overlapping neighbours.
                       className={cn(
-                        "relative rounded border border-rule px-1.5 py-0.5 text-xs text-ink-soft tnum hover:border-accent hover:text-accent",
+                        "relative rounded-md border border-rule bg-sunk/60 px-1.5 py-0.5 font-mono text-xs text-ink-soft transition-colors hover:border-accent hover:text-accent",
                         "pointer-coarse:min-h-10 pointer-coarse:px-2.5 pointer-coarse:text-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5",
                       )}
                     >
@@ -278,13 +268,71 @@ export function BulkImport() {
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
         </Panel>
       </div>
     </>
   );
 }
+
+const previewColumns: Column<ParsedRow & { id: number }>[] = [
+  { key: "row", header: "Row", className: "w-16", cell: (r) => <span className="text-muted tnum">{r.index}</span> },
+  {
+    key: "status",
+    header: "Status",
+    className: "w-32",
+    cell: (r) => (r.errors.length === 0 ? <Badge tone="ok">Ready</Badge> : <Badge tone="danger">Needs fixing</Badge>),
+  },
+  { key: "book", header: "Book", cell: (r) => <TwoLine className="max-w-[18rem]" primary={r.title || "Untitled"} secondary={r.author || undefined} /> },
+  { key: "isbn", header: "ISBN", cell: (r) => <span className="font-mono text-[0.8125rem] text-muted tnum">{r.isbn || "—"}</span> },
+  {
+    key: "problems",
+    header: "Problems",
+    cell: (r) =>
+      r.errors.length === 0 ? (
+        <span className="text-muted">—</span>
+      ) : (
+        <ul className="min-w-[14rem] space-y-0.5 text-[0.8125rem] text-danger wrap-break-word">
+          {r.errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      ),
+  },
+];
+
+const createdColumns: Column<BookResponse>[] = [
+  {
+    key: "title",
+    header: "Title",
+    cell: (b) => (
+      <TwoLine
+        className="max-w-[22rem]"
+        primary={
+          <Link href={`/books/${b.id}`} className="underline-offset-2 transition-colors hover:text-accent hover:underline">
+            {b.title}
+          </Link>
+        }
+        secondary={b.author}
+      />
+    ),
+  },
+  { key: "isbn", header: "ISBN", cell: (b) => <span className="font-mono text-[0.8125rem] text-muted tnum">{b.isbn}</span> },
+  { key: "genre", header: "Genre", cell: (b) => b.genreName },
+  {
+    key: "copies",
+    header: "Copies",
+    align: "right",
+    cell: (b) => (
+      <span>
+        {b.availableCopies}
+        <span className="text-muted"> / {b.totalCopies}</span>
+      </span>
+    ),
+  },
+  { key: "price", header: "Price", align: "right", cell: (b) => formatPrice(b.price) },
+];
 
 /* ---------------- Parsing and validation ---------------- */
 

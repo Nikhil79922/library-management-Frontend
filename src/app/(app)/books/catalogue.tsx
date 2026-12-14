@@ -1,34 +1,43 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { BookPlus, LayoutGrid, List, Search, SlidersHorizontal, X } from "lucide-react";
+import { BookPlus, FileUp, LayoutGrid, List, Pencil, SlidersHorizontal, Table2, X } from "lucide-react";
 import { booksApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import type { BookSearchParams } from "@/lib/api/types";
+import type { BookResponse, BookSearchParams } from "@/lib/api/types";
 import { queryKeys, useDebounced, useGenreOptions } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
 import { scrollToTopOf } from "@/lib/scroll";
-import { cn, formatDate, formatNumber } from "@/lib/utils";
+import { cn, formatDate, formatNumber, formatPrice, formatYear } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { DataTable, SearchInput, Toolbar, TwoLine, type Column } from "@/components/ui/data-table";
+import { EmptyState, PageHeader, Panel } from "@/components/ui/misc";
 import { Pagination } from "@/components/ui/pagination";
-import { BookCard, BookGrid, BookGridSkeleton, BookList, BookRow } from "@/components/book/book-bits";
+import { FilterTabs } from "@/components/library/listing";
+import { BookCard, BookGrid, BookGridSkeleton, BookList, BookRow, BookStatusBadge } from "@/components/book/book-bits";
+import { BookCover } from "@/components/book/book-cover";
+import { useCalm } from "@/components/shell/calm";
 
 const PAGE_SIZE = 20;
 
+/* Each field the catalogue sorts by, both ways, so the table's column headings can turn the order round. */
 const SORTS = [
   { value: "title,asc", label: "Title, A to Z" },
   { value: "title,desc", label: "Title, Z to A" },
   { value: "author,asc", label: "Author, A to Z" },
+  { value: "author,desc", label: "Author, Z to A" },
   { value: "createdAt,desc", label: "Recently added" },
+  { value: "createdAt,asc", label: "First added" },
   { value: "publishedDate,desc", label: "Newest publications" },
   { value: "publishedDate,asc", label: "Oldest publications" },
   { value: "availableCopies,desc", label: "Most copies available" },
+  { value: "availableCopies,asc", label: "Fewest copies available" },
   { value: "price,asc", label: "Price, low to high" },
   { value: "price,desc", label: "Price, high to low" },
 ];
@@ -50,7 +59,69 @@ const FILTER_KEYS = [
 type FilterKey = (typeof FILTER_KEYS)[number];
 type Filters = Partial<Record<FilterKey, string>>;
 
+const STATUS_TABS = [
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Withdrawn" },
+  { value: "all", label: "All" },
+] as const;
+type StatusTab = (typeof STATUS_TABS)[number]["value"];
+
+/** Staff read the catalogue as a table by default; members browse covers. */
+type View = "table" | "grid" | "list";
+
 const num = (v: string | null | undefined) => (v && !Number.isNaN(Number(v)) ? Number(v) : undefined);
+
+const columns: Column<BookResponse>[] = [
+  {
+    key: "title",
+    header: "Title",
+    sort: "title",
+    cell: (b) => (
+      <div className="flex min-w-0 items-center gap-3">
+        <div aria-hidden="true" className={cn("w-7 shrink-0", !b.active && "opacity-60 saturate-50")}>
+          <BookCover title={b.title} author={b.author} seed={`${b.title}|${b.isbn}`} coverImageUrl={b.coverImageUrl} />
+        </div>
+        <TwoLine
+          className="max-w-[22rem]"
+          primary={
+            <Link
+              href={`/books/${b.id}`}
+              className="underline-offset-2 transition-colors hover:text-accent hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+            >
+              {b.title}
+            </Link>
+          }
+          secondary={b.author}
+        />
+      </div>
+    ),
+  },
+  { key: "isbn", header: "ISBN", cell: (b) => <span className="font-mono text-[0.8125rem] text-muted tnum">{b.isbn}</span> },
+  { key: "genre", header: "Genre", cell: (b) => <span className="block max-w-[10rem] truncate">{b.genreName}</span> },
+  { key: "language", header: "Language", cell: (b) => b.language },
+  {
+    key: "published",
+    header: "Published",
+    sort: "publishedDate",
+    firstDir: "desc",
+    cell: (b) => <span className="tnum">{formatYear(b.publishedDate) || "—"}</span>,
+  },
+  {
+    key: "copies",
+    header: "Available",
+    sort: "availableCopies",
+    firstDir: "desc",
+    align: "right",
+    cell: (b) => (
+      <span className="whitespace-nowrap">
+        <span className={cn("font-medium", b.availableCopies === 0 ? "text-danger" : "text-ink")}>{b.availableCopies}</span>
+        <span className="text-muted"> / {b.totalCopies}</span>
+      </span>
+    ),
+  },
+  { key: "price", header: "Price", sort: "price", align: "right", cell: (b) => formatPrice(b.price) },
+  { key: "status", header: "Status", className: "w-36", cell: (b) => <BookStatusBadge book={b} /> },
+];
 
 export function Catalogue() {
   const router = useRouter();
@@ -66,7 +137,8 @@ export function Catalogue() {
 
   const page = Math.max(0, (num(params.get("page")) ?? 1) - 1);
   const sort = SORTS.some((s) => s.value === params.get("sort")) ? params.get("sort")! : "title,asc";
-  const view = params.get("view") === "list" ? "list" : "grid";
+  const viewParam = params.get("view");
+  const view: View = canManage ? (viewParam === "grid" ? "grid" : "table") : viewParam === "list" ? "list" : "grid";
   const filters: Filters = useMemo(() => {
     const f: Filters = {};
     for (const k of FILTER_KEYS) {
@@ -94,7 +166,7 @@ export function Catalogue() {
   }, [debouncedQuery]);
 
   // Members only ever see active books. Staff choose.
-  const status = canManage ? (filters.status ?? "active") : "active";
+  const status: StatusTab = canManage ? (filters.status === "inactive" || filters.status === "all" ? filters.status : "active") : "active";
 
   const searchParams: BookSearchParams = {
     searchTerm: params.get("q") ?? undefined,
@@ -132,8 +204,13 @@ export function Catalogue() {
   if (filters.publishedBefore) chips.push({ key: "publishedBefore", label: `Published before ${formatDate(filters.publishedBefore)}` });
   if (filters.minPages) chips.push({ key: "minPages", label: `${filters.minPages}+ pages` });
   if (filters.maxPages) chips.push({ key: "maxPages", label: `Up to ${filters.maxPages} pages` });
-  if (canManage && filters.status && filters.status !== "active")
-    chips.push({ key: "status", label: filters.status === "inactive" ? "Withdrawn only" : "Active and withdrawn" });
+  // Staff see the status as tabs over the list, so it needs no chip of its own.
+
+  const searching = chips.length > 0 || !!params.get("q");
+  const clearAll = () => {
+    setQuery("");
+    update({ q: null, ...Object.fromEntries(FILTER_KEYS.filter((k) => k !== "status").map((k) => [k, null])) });
+  };
 
   const applyFilters = (f: Filters) => {
     const patch: Record<string, string | undefined> = {};
@@ -143,210 +220,385 @@ export function Catalogue() {
   };
   // Remount on URL change so the draft resets to the applied filters.
   const panelKey = JSON.stringify(filters);
-  const panelProps = { filters, canManage, genreOptions, onApply: applyFilters };
+  const panelProps = { filters, genreOptions, onApply: applyFilters };
 
-  return (
+  const onlyWithdrawn = canManage && status === "inactive";
+  const empty = {
+    title: searching ? "No books match" : onlyWithdrawn ? "No withdrawn books" : "No books yet",
+    description: searching
+      ? "Try a shorter search or remove a filter."
+      : onlyWithdrawn
+        ? "Books you withdraw from the catalogue are kept here, hidden from members."
+        : canManage
+          ? "Add the first book to start the catalogue."
+          : "Books will appear here once staff add them.",
+    action: searching ? (
+      <Button variant="secondary" onClick={clearAll}>
+        Clear search and filters
+      </Button>
+    ) : canManage && !onlyWithdrawn ? (
+      <ButtonLink href="/books/new">Add a book</ButtonLink>
+    ) : undefined,
+  };
+
+  const count = result.data ? `${formatNumber(result.data.totalElements)} book${result.data.totalElements === 1 ? "" : "s"}` : " ";
+
+  const search = (className: string) => (
+    <SearchInput
+      id="catalogue-search"
+      label="Search the catalogue"
+      placeholder="Title, author, ISBN or publisher"
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+      className={className}
+    />
+  );
+
+  const sortSelect = (
     <>
-      <PageHeader
-        title="Catalogue"
-        description="Search across titles, authors, ISBNs and publishers."
-        actions={
-          canManage ? (
-            <ButtonLink href="/books/new">
-              <BookPlus className="size-4" /> Add a book
-            </ButtonLink>
-          ) : undefined
-        }
+      <label htmlFor="catalogue-sort" className="sr-only">
+        Sort by
+      </label>
+      <Select id="catalogue-sort" value={sort} onChange={(e) => update({ sort: e.target.value })} containerClassName="min-w-0 flex-1 sm:w-52 sm:flex-none">
+        {SORTS.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
+          </option>
+        ))}
+      </Select>
+    </>
+  );
+
+  const filtersButton = (className?: string) => (
+    <Button variant="secondary" className={cn("shrink-0", className)} onClick={() => setFiltersOpen(true)}>
+      <SlidersHorizontal className="size-4" /> Filters
+      {chips.length > 0 && <span className="rounded-full bg-accent px-1.5 text-xs leading-5 text-on-accent tnum">{chips.length}</span>}
+    </Button>
+  );
+
+  const chipRow = (
+    <ChipRow
+      count={count}
+      chips={chips}
+      onRemove={(k) => update({ [k]: null })}
+      onClear={clearAll}
+    />
+  );
+
+  const paging = result.data && result.data.totalElements > 0 && (
+    <Pagination
+      page={result.data.page}
+      totalPages={result.data.totalPages}
+      totalElements={result.data.totalElements}
+      size={result.data.size}
+      noun={["book", "books"]}
+      onPageChange={(p) => {
+        update({ page: p === 0 ? null : String(p + 1) }, false);
+        scrollToTopOf(listTop.current);
+      }}
+    />
+  );
+
+  const grid =
+    result.isPending ? (
+      <BookGridSkeleton cols="shelf" count={12} />
+    ) : result.isError ? (
+      <EmptyState
+        title="Couldn't load the catalogue"
+        description={errorMessage(result.error)}
+        action={<Button variant="secondary" onClick={() => result.refetch()}>Try again</Button>}
       />
+    ) : result.data.empty ? (
+      <EmptyState {...empty} />
+    ) : view === "list" ? (
+      <BookList>
+        {result.data.content.map((b, i) => (
+          <BookRow key={b.id} book={b} index={i} />
+        ))}
+      </BookList>
+    ) : (
+      <BookGrid cols="shelf">
+        {result.data.content.map((b, i) => (
+          <BookCard key={b.id} book={b} index={i} priority={i < 6} />
+        ))}
+      </BookGrid>
+    );
 
-      {/* The filter column needs room: below xl it moves into a dialog. */}
-      <div className="grid gap-16 xl:grid-cols-[14rem_minmax(0,1fr)]">
-        <aside className="hidden xl:block" aria-label="Filters">
-          <div className="sticky top-[calc(var(--header)+2rem)]">
-            <FilterPanel key={panelKey} {...panelProps} />
-          </div>
-        </aside>
+  const dialog = (
+    <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+      <DialogContent title="Filters">
+        <FilterPanel key={panelKey} {...panelProps} stickySubmit />
+      </DialogContent>
+    </Dialog>
+  );
 
-        <div ref={listTop} className="min-w-0">
-          {/* Toolbar: search on its own row on phones, then Filters + Sort sharing the next row. */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
-            <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-0 top-1/2 size-5 -translate-y-1/2 text-muted" strokeWidth={1.25} aria-hidden="true" />
-              <label htmlFor="catalogue-search" className="sr-only">
-                Search the catalogue
-              </label>
-              <Input
-                id="catalogue-search"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Title, author, ISBN or publisher"
-                className="h-14 rounded-none border-x-0 border-t-0 pl-9 pr-0 font-display text-xl focus:ring-0 pointer-fine:text-xl sm:text-[1.75rem] sm:pointer-fine:text-[1.75rem]"
+  /* ---------------- Staff: a table of records, or covers ---------------- */
+  if (canManage) {
+    const staffToolbar = (
+      <div className="space-y-3">
+        <Toolbar
+          className="items-center"
+          end={
+            <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+              {sortSelect}
+              <ViewSwitch
+                value={view}
+                options={[
+                  { value: "table", label: "Table", icon: Table2 },
+                  { value: "grid", label: "Cover grid", icon: LayoutGrid },
+                ]}
+                onChange={(v) => update({ view: v === "table" ? null : v }, false)}
               />
             </div>
-            <div className="flex min-w-0 items-center gap-2">
-              <Button variant="secondary" className="h-11 shrink-0 xl:hidden" onClick={() => setFiltersOpen(true)}>
-                <SlidersHorizontal className="size-4" /> Filters
-                {chips.length > 0 && (
-                  <span className="rounded-full bg-accent px-1.5 text-xs text-on-accent tnum">{chips.length}</span>
-                )}
-              </Button>
-              <label htmlFor="catalogue-sort" className="sr-only">
-                Sort by
-              </label>
-              <Select
-                id="catalogue-sort"
-                value={sort}
-                onChange={(e) => update({ sort: e.target.value })}
-                containerClassName="flex-1 sm:flex-none"
-                className="h-11 sm:w-auto sm:min-w-48"
-              >
-                {SORTS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </Select>
-              <div className="hidden h-11 shrink-0 gap-1 sm:flex" role="group" aria-label="Layout">
-                {(["grid", "list"] as const).map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    onClick={() => update({ view: v === "grid" ? null : v }, false)}
-                    aria-pressed={view === v}
-                    aria-label={v === "grid" ? "Cover grid" : "List"}
-                    className={cn(
-                      "inline-flex w-11 items-center justify-center border-b transition-colors",
-                      view === v ? "border-accent text-ink" : "border-transparent text-muted hover:text-ink",
-                    )}
-                  >
-                    {v === "grid" ? <LayoutGrid className="size-4" /> : <List className="size-4" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
+          }
+        >
+          {search("w-full sm:w-80")}
+          <label htmlFor="catalogue-genre" className="sr-only">
+            Genre
+          </label>
+          <Select
+            id="catalogue-genre"
+            value={filters.genreId ?? ""}
+            onChange={(e) => update({ genreId: e.target.value })}
+            containerClassName="min-w-0 flex-1 sm:w-48 sm:flex-none"
+          >
+            <option value="">All genres</option>
+            {genreOptions.map((g) => (
+              <option key={g.id} value={g.id}>
+                {"\u2002".repeat(g.depth * 2)}
+                {g.name}
+                {!g.active ? " (inactive)" : ""}
+              </option>
+            ))}
+          </Select>
+          {filtersButton()}
+        </Toolbar>
+        {chipRow}
+      </div>
+    );
 
-          {/* Active filters */}
-          <div className="mt-5 flex min-h-7 flex-wrap items-center gap-2" aria-live="polite">
-            <p className="mr-3 text-muted tnum">
-              {result.data ? `${formatNumber(result.data.totalElements)} book${result.data.totalElements === 1 ? "" : "s"}` : " "}
-            </p>
-            <AnimatePresence initial={false}>
-              {chips.map((c) => (
-                <motion.button
-                  key={c.key}
-                  layout
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  type="button"
-                  onClick={() => update({ [c.key]: null })}
-                  // 40px pills on touch, plus a 2px ::after margin so the tap area reaches 44px
-                  // without overlapping the next row (rows are 8px apart).
-                  className="relative inline-flex min-h-8 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-rule-strong py-1 pl-3 pr-2 text-xs text-ink-soft hover:border-ink-soft pointer-coarse:min-h-10 pointer-coarse:pl-3.5 pointer-coarse:pr-3 pointer-coarse:text-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5"
-                  aria-label={`Remove filter: ${c.label}`}
-                >
-                  <span className="truncate">{c.label}</span>
-                  <X className="size-3 shrink-0 pointer-coarse:size-3.5" aria-hidden="true" />
-                </motion.button>
-              ))}
-            </AnimatePresence>
-            {chips.length > 1 && (
-              <button
-                type="button"
-                onClick={() => update(Object.fromEntries(FILTER_KEYS.map((k) => [k, null])))}
-                className="inline-flex items-center text-xs font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:px-2 pointer-coarse:text-sm"
-              >
-                Clear all
-              </button>
-            )}
-          </div>
+    return (
+      <>
+        <PageHeader
+          title="Catalogue"
+          description="Search across titles, authors, ISBNs and publishers."
+          actions={
+            <>
+              <ButtonLink href="/books/import" variant="secondary">
+                <FileUp className="size-4" /> Import books
+              </ButtonLink>
+              <ButtonLink href="/books/new">
+                <BookPlus className="size-4" /> Add a book
+              </ButtonLink>
+            </>
+          }
+        />
 
-          <div className={cn("mt-8 transition-opacity duration-300", result.isPlaceholderData && "opacity-60")}>
-            {result.isPending ? (
-              <BookGridSkeleton />
-            ) : result.isError ? (
+        <FilterTabs<StatusTab>
+          id="catalogue-status"
+          label="Status"
+          className="mb-4"
+          value={status}
+          options={STATUS_TABS}
+          onChange={(v) => update({ status: v === "active" ? null : v })}
+        />
+
+        {view === "table" ? (
+          result.isError ? (
+            <Panel className="overflow-hidden">
+              <div className="border-b border-rule px-4 py-3 sm:px-5">{staffToolbar}</div>
               <EmptyState
+                className="m-4 border-0"
                 title="Couldn't load the catalogue"
                 description={errorMessage(result.error)}
                 action={<Button variant="secondary" onClick={() => result.refetch()}>Try again</Button>}
               />
-            ) : result.data.empty ? (
-              <EmptyState
-                title={chips.length || params.get("q") ? "No books match" : "No books yet"}
-                description={
-                  chips.length || params.get("q")
-                    ? "Try a shorter search or remove a filter."
-                    : canManage
-                      ? "Add the first book to start the catalogue."
-                      : "Books will appear here once staff add them."
-                }
-                action={
-                  chips.length || params.get("q") ? (
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        setQuery("");
-                        update({ q: null, ...Object.fromEntries(FILTER_KEYS.map((k) => [k, null])) });
-                      }}
-                    >
-                      Clear search and filters
-                    </Button>
-                  ) : canManage ? (
-                    <ButtonLink href="/books/new">Add a book</ButtonLink>
-                  ) : undefined
-                }
-              />
-            ) : view === "grid" ? (
-              <BookGrid>
-                {result.data.content.map((b, i) => (
-                  <BookCard key={b.id} book={b} index={i} priority={i < 5} />
-                ))}
-              </BookGrid>
-            ) : (
-              <BookList>
-                {result.data.content.map((b, i) => (
-                  <BookRow key={b.id} book={b} index={i} />
-                ))}
-              </BookList>
-            )}
+            </Panel>
+          ) : (
+            <DataTable
+              query={result}
+              caption="Books in the catalogue"
+              columns={columns}
+              minWidth="min-w-[1000px]"
+              sort={{ value: sort, onChange: (v) => update({ sort: v }) }}
+              actions={(b) => (
+                <ButtonLink href={`/books/${b.id}/edit`} size="xs" variant="ghost" aria-label={`Edit ${b.title}`}>
+                  <Pencil className="size-3.5" /> Edit
+                </ButtonLink>
+              )}
+              noun={["book", "books"]}
+              empty={empty}
+              toolbar={staffToolbar}
+              onPageChange={(p) => update({ page: p === 0 ? null : String(p + 1) }, false)}
+            />
+          )
+        ) : (
+          <div ref={listTop} className="scroll-mt-20">
+            <Panel className="px-4 py-3 sm:px-5">{staffToolbar}</Panel>
+            <div className={cn("mt-6 transition-opacity duration-200", result.isPlaceholderData && "opacity-60")}>
+              {grid}
+              {paging}
+            </div>
+          </div>
+        )}
 
-            {result.data && (
-              <Pagination
-                page={result.data.page}
-                totalPages={result.data.totalPages}
-                totalElements={result.data.totalElements}
-                size={result.data.size}
-                noun={["book", "books"]}
-                onPageChange={(p) => {
-                  update({ page: p === 0 ? null : String(p + 1) }, false);
-                  scrollToTopOf(listTop.current);
-                }}
+        {dialog}
+      </>
+    );
+  }
+
+  /* ---------------- Members: covers to browse ---------------- */
+  return (
+    <>
+      <PageHeader title="Catalogue" description="Search across titles, authors, ISBNs and publishers." />
+
+      {/* The filter column needs room: below xl it moves into a dialog. */}
+      <div className="grid gap-8 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-10">
+        <aside className="hidden xl:block" aria-label="Filters">
+          <div className="sticky top-[calc(var(--header)+1.5rem)]">
+            <Panel>
+              <div className="border-b border-rule px-4 py-3">
+                <h2 className="text-[0.9375rem] font-semibold text-ink">Filters</h2>
+              </div>
+              <div className="p-4">
+                <FilterPanel key={panelKey} {...panelProps} />
+              </div>
+            </Panel>
+          </div>
+        </aside>
+
+        <div ref={listTop} className="min-w-0 scroll-mt-20">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">{search("w-full sm:max-w-md")}</div>
+            <div className="flex min-w-0 items-center gap-2">
+              {filtersButton("xl:hidden")}
+              {sortSelect}
+              <ViewSwitch
+                className="hidden sm:inline-flex"
+                value={view}
+                options={[
+                  { value: "grid", label: "Cover grid", icon: LayoutGrid },
+                  { value: "list", label: "List", icon: List },
+                ]}
+                onChange={(v) => update({ view: v === "grid" ? null : v }, false)}
               />
-            )}
+            </div>
+          </div>
+
+          <div className="mt-4">{chipRow}</div>
+
+          <div className={cn("mt-6 transition-opacity duration-300", result.isPlaceholderData && "opacity-60")}>
+            {grid}
+            {paging}
           </div>
         </div>
       </div>
 
-      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <DialogContent title="Filters">
-          <FilterPanel key={panelKey} {...panelProps} stickySubmit />
-        </DialogContent>
-      </Dialog>
+      {dialog}
     </>
+  );
+}
+
+/** The number of books found, then one removable pill per filter. */
+function ChipRow({
+  count,
+  chips,
+  onRemove,
+  onClear,
+}: {
+  count: string;
+  chips: Array<{ key: FilterKey; label: string }>;
+  onRemove: (key: FilterKey) => void;
+  onClear: () => void;
+}) {
+  const calm = useCalm();
+  const chip = (c: { key: FilterKey; label: string }) => ({
+    type: "button" as const,
+    onClick: () => onRemove(c.key),
+    // 40px pills on touch, plus a 2px ::after margin so the tap area reaches 44px
+    // without overlapping the next row (rows are 8px apart).
+    className:
+      "relative inline-flex min-h-7 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-rule-strong bg-surface py-0.5 pl-2.5 pr-1.5 text-xs font-medium text-ink-soft transition-colors hover:border-muted hover:text-ink pointer-coarse:min-h-10 pointer-coarse:pl-3.5 pointer-coarse:pr-3 pointer-coarse:text-sm pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5",
+    "aria-label": `Remove filter: ${c.label}`,
+  });
+  const body = (c: { key: FilterKey; label: string }) => (
+    <>
+      <span className="truncate">{c.label}</span>
+      <X className="size-3 shrink-0 text-muted pointer-coarse:size-3.5" aria-hidden="true" />
+    </>
+  );
+  return (
+    <div className="flex min-h-7 flex-wrap items-center gap-2" aria-live="polite">
+      <p className="mr-2 text-sm text-muted tnum">{count}</p>
+      {calm ? (
+        chips.map((c) => (
+          <button key={c.key} {...chip(c)}>
+            {body(c)}
+          </button>
+        ))
+      ) : (
+        <AnimatePresence initial={false}>
+          {chips.map((c) => (
+            <motion.button key={c.key} layout initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} {...chip(c)}>
+              {body(c)}
+            </motion.button>
+          ))}
+        </AnimatePresence>
+      )}
+      {chips.length > 1 && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="inline-flex items-center text-xs font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:px-2 pointer-coarse:text-sm"
+        >
+          Clear all
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Two or three icon buttons joined into one control. */
+function ViewSwitch<V extends View>({
+  value,
+  options,
+  onChange,
+  className,
+}: {
+  value: View;
+  options: Array<{ value: V; label: string; icon: React.ComponentType<{ className?: string }> }>;
+  onChange: (v: V) => void;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label="Layout" className={cn("inline-flex shrink-0 rounded-md border border-rule-strong bg-surface p-0.5 shadow-card", className)}>
+      {options.map(({ value: v, label, icon: Icon }) => (
+        <button
+          key={v}
+          type="button"
+          onClick={() => onChange(v)}
+          aria-pressed={value === v}
+          aria-label={label}
+          title={label}
+          className={cn(
+            "inline-flex h-8 w-8 items-center justify-center rounded-[5px] transition-colors pointer-coarse:h-10 pointer-coarse:w-10",
+            value === v ? "bg-sunk text-ink" : "text-muted hover:text-ink",
+          )}
+        >
+          <Icon className="size-4" />
+        </button>
+      ))}
+    </div>
   );
 }
 
 function FilterPanel({
   filters,
-  canManage,
   genreOptions,
   onApply,
   stickySubmit,
 }: {
   filters: Filters;
-  canManage: boolean;
   genreOptions: Array<{ id: number; name: string; depth: number; active: boolean }>;
   onApply: (f: Filters) => void;
   /** In the dialog the form scrolls on small screens, so keep "Apply filters" in view. */
@@ -360,7 +612,7 @@ function FilterPanel({
 
   return (
     <form
-      className="space-y-5"
+      className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
         onApply(draft);
@@ -371,23 +623,13 @@ function FilterPanel({
           <option value="">All genres</option>
           {genreOptions.map((g) => (
             <option key={g.id} value={g.id}>
-              {" ".repeat(g.depth * 2)}
+              {"\u2002".repeat(g.depth * 2)}
               {g.name}
               {!g.active ? " (inactive)" : ""}
             </option>
           ))}
         </Select>
       </Field>
-
-      {canManage && (
-        <Field label="Status">
-          <Select value={draft.status ?? "active"} onChange={(e) => applyNow("status", e.target.value === "active" ? "" : e.target.value)}>
-            <option value="active">Active</option>
-            <option value="inactive">Withdrawn</option>
-            <option value="all">Active and withdrawn</option>
-          </Select>
-        </Field>
-      )}
 
       <Field label="Language" hint="Exact match, e.g. English">
         <Input value={draft.language ?? ""} onChange={(e) => set("language", e.target.value)} />
@@ -400,7 +642,7 @@ function FilterPanel({
       </Field>
 
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium text-ink-soft">Price</legend>
+        <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-soft">Price</legend>
         <div className="grid grid-cols-2 gap-2">
           <Input aria-label="Minimum price" type="number" min={0} step="0.01" placeholder="Min" value={draft.minPrice ?? ""} onChange={(e) => set("minPrice", e.target.value)} />
           <Input aria-label="Maximum price" type="number" min={0} step="0.01" placeholder="Max" value={draft.maxPrice ?? ""} onChange={(e) => set("maxPrice", e.target.value)} />
@@ -408,7 +650,7 @@ function FilterPanel({
       </fieldset>
 
       <fieldset>
-        <legend className="mb-1.5 text-sm font-medium text-ink-soft">Pages</legend>
+        <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-soft">Pages</legend>
         <div className="grid grid-cols-2 gap-2">
           <Input aria-label="Minimum pages" type="number" min={1} placeholder="Min" value={draft.minPages ?? ""} onChange={(e) => set("minPages", e.target.value)} />
           <Input aria-label="Maximum pages" type="number" min={1} placeholder="Max" value={draft.maxPages ?? ""} onChange={(e) => set("maxPages", e.target.value)} />
@@ -417,7 +659,7 @@ function FilterPanel({
 
       {/* Visible From/To labels: empty date inputs show no placeholder on iOS, so the two would look identical. */}
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-sm font-medium text-ink-soft">Published</legend>
+        <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-soft">Published</legend>
         <label className="flex items-center gap-3">
           <span className="w-9 shrink-0 text-xs text-muted">From</span>
           <Input aria-label="Published on or after" type="date" value={draft.publishedAfter ?? ""} onChange={(e) => set("publishedAfter", e.target.value)} />
@@ -428,7 +670,7 @@ function FilterPanel({
         </label>
       </fieldset>
 
-      <div className={cn(stickySubmit && "sticky -bottom-5 -mx-5 -mb-5 border-t border-rule bg-surface px-5 pb-5 pt-4 sm:-mx-6 sm:px-6")}>
+      <div className={cn("pt-1", stickySubmit && "sticky -bottom-5 -mx-5 -mb-5 border-t border-rule bg-surface px-5 pb-5 pt-4 sm:-mx-6 sm:px-6")}>
         <Button type="submit" variant={stickySubmit ? "primary" : "secondary"} className="w-full">
           Apply filters
         </Button>

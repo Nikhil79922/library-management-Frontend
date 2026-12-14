@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, ViewTransition } from "react";
+import { useCalm } from "@/components/shell/calm";
 
 /*
  * Next.js scrolls a new page to the top only once the view transition is under way, which would show
@@ -22,6 +23,7 @@ if (typeof window !== "undefined") window.addEventListener("popstate", () => (we
  */
 export function PageTransition({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const calm = useCalm();
   const hiddenAt = useRef<number | null>(null);
 
   useLayoutEffect(() => {
@@ -42,6 +44,9 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
       hiddenAt.current = performance.now();
     };
   }, []);
+
+  // The staff side swaps pages at once.
+  if (calm) return <div ref={ref}>{children}</div>;
 
   return (
     <ViewTransition enter={{ curtain: "none", default: "page" }} exit={{ curtain: "none", default: "page" }} default="none">

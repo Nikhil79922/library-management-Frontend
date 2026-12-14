@@ -7,11 +7,11 @@ import { authApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { useSession, useSignOut } from "@/lib/auth/use-session";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PageHeader } from "@/components/ui/misc";
-import { Ledger } from "@/components/member/section";
+import { Badge, PageHeader } from "@/components/ui/misc";
+import { Facts } from "@/components/member/list-card";
 
 const ROLE_LABEL = { USER: "Member", ADMIN: "Administrator", LIBRARIAN: "Librarian" } as const;
 
@@ -40,22 +40,27 @@ export function Account() {
     <>
       <PageHeader title={user.fullName} description={`${ROLE_LABEL[user.role] ?? user.role}${user.createdAt ? ` since ${formatDate(user.createdAt)}` : ""}`} />
 
-      <div className="space-y-16 sm:space-y-24">
-        <Part title="Your details" description="Ask a library administrator to change any of these.">
-          <Ledger
+      <div className="space-y-6 sm:space-y-8">
+        <Part title="Your details" description="Ask a library administrator to change any of these." flush>
+          <Facts
             rows={[
               ["Username", user.username],
               ["Email", <Contact key="e" value={user.email} verified={user.emailVerified} />],
               ["Phone", <Contact key="p" value={phone} verified={user.phoneVerified} />],
-              ["Country", user.country || <span className="text-muted">Not given</span>],
+              ["Country", user.country || <span className="font-normal text-muted">Not given</span>],
             ]}
           />
         </Part>
 
         <Part title="Password" description="We’ll email you a link to set a new one. Changing it signs you out on every device.">
-          <Button variant="secondary" loading={reset.isPending} onClick={() => reset.mutate()}>
-            Email me a reset link
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <p className="min-w-0 text-sm text-muted wrap-anywhere">
+              The link goes to <span className="font-medium text-ink">{user.email}</span>
+            </p>
+            <Button variant="secondary" loading={reset.isPending} onClick={() => reset.mutate()}>
+              Email me a reset link
+            </Button>
+          </div>
         </Part>
 
         <Part title="Signing out" description="If you don’t recognise a device that’s signed in as you, sign out of all of them.">
@@ -88,25 +93,25 @@ export function Account() {
   );
 }
 
-/** Heading and explanation on the left, what you can do about it on the right. */
-function Part({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+/** Heading and explanation on the left, a card with what you can do about it on the right. */
+function Part({ title, description, flush, children }: { title: string; description: string; flush?: boolean; children: React.ReactNode }) {
   return (
-    <section className="grid gap-x-20 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-      <div>
-        <h2 className="font-display text-[2.25rem] leading-none text-ink sm:text-5xl">{title}</h2>
-        <p className="mt-4 max-w-[38ch] leading-relaxed text-muted">{description}</p>
+    <section className="grid gap-x-10 gap-y-3 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] xl:gap-x-16">
+      <div className="lg:pt-4">
+        <h2 className="text-base font-semibold text-ink">{title}</h2>
+        <p className="mt-1 max-w-[42ch] text-sm leading-6 text-muted">{description}</p>
       </div>
-      <div className="lg:pt-2">{children}</div>
+      <div className={cn("animate-rise self-start rounded-lg border border-rule bg-surface shadow-card [animation-duration:450ms]", flush ? "py-1" : "px-4 py-4 sm:px-5")}>{children}</div>
     </section>
   );
 }
 
 function Contact({ value, verified }: { value: string | null; verified: boolean | null }) {
-  if (!value) return <span className="text-muted">Not given</span>;
+  if (!value) return <span className="font-normal text-muted">Not given</span>;
   return (
-    <span className="flex flex-col items-end gap-x-4 sm:flex-row sm:items-baseline">
+    <span className="flex flex-col items-end gap-x-3 gap-y-1 sm:flex-row sm:items-center">
       {value}
-      {verified !== null && <span className={verified ? "text-sm text-ok" : "text-sm text-warn"}>{verified ? "Verified" : "Not verified"}</span>}
+      {verified !== null && <Badge tone={verified ? "ok" : "warn"}>{verified ? "Verified" : "Not verified"}</Badge>}
     </span>
   );
 }

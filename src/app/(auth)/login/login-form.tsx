@@ -102,7 +102,7 @@ export function LoginForm() {
       <AuthHeading title="Sign in" description="Welcome back. Choose how you'd like to sign in." />
 
       <Tabs.Root value={method} onValueChange={(v) => setMethod(v as Method)}>
-        <Tabs.List className="mb-7 grid grid-cols-3 border-b border-rule-strong" aria-label="Sign-in method">
+        <Tabs.List className="mb-6 grid grid-cols-3 rounded-lg bg-sunk p-1" aria-label="Sign-in method">
           {(
             [
               ["password", "Password"],
@@ -113,12 +113,12 @@ export function LoginForm() {
             <Tabs.Trigger
               key={value}
               value={value}
-              className="caps relative h-11 text-muted transition-colors hover:text-ink data-[state=active]:text-ink"
+              className="relative h-8 rounded-md text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink data-[state=active]:text-ink pointer-coarse:h-10"
             >
               {method === value && (
                 <motion.span
                   layoutId="login-tab"
-                  className="absolute inset-x-0 -bottom-px h-px bg-accent"
+                  className="absolute inset-0 rounded-md border border-rule bg-surface shadow-card"
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}

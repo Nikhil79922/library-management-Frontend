@@ -17,8 +17,8 @@ export function Section({
 }) {
   return (
     <section aria-labelledby={id} className={className}>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 sm:mb-9">
-        <h2 id={id} className="font-display text-[2.25rem] leading-none text-ink sm:text-5xl">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 sm:mb-5">
+        <h2 id={id} className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
           {title}
         </h2>
         {aside}
@@ -31,7 +31,7 @@ export function Section({
 /** A quiet text link whose underline draws in. 44px tall for touch; the negative margin gives the space back. */
 export function TextLink({ className, children, ...props }: React.ComponentProps<typeof Link>) {
   return (
-    <Link className={cn("group -my-2.5 inline-flex min-h-11 items-center text-accent", className)} {...props}>
+    <Link className={cn("group -my-2.5 inline-flex min-h-11 items-center text-sm font-medium text-accent", className)} {...props}>
       <span className="draw-link pb-0.5">{children}</span>
     </Link>
   );
@@ -42,7 +42,7 @@ export function Ledger({ rows, className }: { rows: Array<[label: string, value:
   return (
     <dl className={cn("border-t border-rule", className)}>
       {rows.map(([label, value]) => (
-        <div key={label} className="flex items-baseline justify-between gap-6 border-b border-rule py-3">
+        <div key={label} className="flex items-baseline justify-between gap-6 border-b border-rule py-2.5 text-sm">
           <dt className="shrink-0 text-muted">{label}</dt>
           <dd className="min-w-0 text-right text-ink wrap-anywhere tnum">{value}</dd>
         </div>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Check } from "lucide-react";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { paymentsApi, plansApi, subscriptionsApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
@@ -13,10 +14,11 @@ import { cn, formatDate, formatMoney, plural } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, FormError, Textarea } from "@/components/ui/field";
-import { Badge, EmptyState, PageHeader } from "@/components/ui/misc";
+import { Badge, EmptyState, PageHeader, type Tone } from "@/components/ui/misc";
 import { RollingNumber } from "@/components/motion/rolling-number";
 import { GatewayDialog, PendingNotice, useLeaveForPayment } from "@/components/member/payment";
-import { Ledger, Section } from "@/components/member/section";
+import { Facts } from "@/components/member/list-card";
+import { Section } from "@/components/member/section";
 
 /** What's being joined: a plan, or (when its payment page never opened) one already reserved. */
 interface Joining {
@@ -88,14 +90,18 @@ export function Membership() {
   return (
     <>
       <PageHeader title="Membership" description={sub?.valid ? undefined : "You need a plan to borrow. Pay once for a set number of days; nothing renews by itself."} />
-      <PendingNotice kind="membership" onRetry={retry} className="mb-14" />
+      <PendingNotice kind="membership" onRetry={retry} className="mb-6" />
 
       {subscription.isPending ? (
-        <div className="skeleton mb-24 h-[clamp(6rem,18vw,15rem)] w-1/2" role="status" aria-label="Loading your membership" />
+        <div className="mb-10 rounded-lg border border-rule bg-surface p-5 shadow-card sm:mb-12 sm:p-6" role="status" aria-label="Loading your membership">
+          <div className="skeleton h-5 w-32 rounded" />
+          <div className="skeleton mt-6 h-9 w-24 rounded" />
+          <div className="skeleton mt-4 h-1.5 w-full max-w-sm rounded-full" />
+        </div>
       ) : subscription.isError ? (
-        <div className="mb-16 flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-8">
-          <p className="text-muted">Your membership couldn’t load. {errorMessage(subscription.error)}</p>
-          <Button variant="secondary" onClick={() => void subscription.refetch()}>
+        <div className="mb-10 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-rule bg-surface px-4 py-4 shadow-card sm:mb-12 sm:px-5">
+          <p className="text-sm text-muted">Your membership couldn’t load. {errorMessage(subscription.error)}</p>
+          <Button variant="secondary" size="sm" onClick={() => void subscription.refetch()}>
             Try again
           </Button>
         </div>
@@ -119,31 +125,71 @@ export function Membership() {
   );
 }
 
+function status(sub: Subscription): { label: string; tone: Tone } {
+  if (sub.valid) return { label: "Active", tone: "ok" };
+  if (sub.cancelledAt) return { label: "Cancelled", tone: "neutral" };
+  if (sub.expired) return { label: "Ended", tone: "neutral" };
+  return { label: "Not active", tone: "warn" };
+}
+
+/** Days from start to end, or the plan's length when the dates aren't known. */
+function termDays(sub: Subscription) {
+  if (!sub.startTime || !sub.endTime) return sub.durationDays;
+  const span = (new Date(sub.endTime).getTime() - new Date(sub.startTime).getTime()) / 86_400_000;
+  return Number.isFinite(span) && span > 0 ? Math.round(span) : sub.durationDays;
+}
+
 function Current({ sub }: { sub: Subscription }) {
   const [cancelling, setCancelling] = useState(false);
   useOnHide(() => setCancelling(false));
   const days = sub.daysRemaining ?? 0;
+  const s = status(sub);
+  const term = termDays(sub);
+  const used = term > 0 ? Math.min(1, Math.max(0.03, (term - days) / term)) : 1;
 
   return (
-    <section aria-label="Your membership" className="mb-24 grid gap-x-20 gap-y-12 sm:mb-36 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-end">
-      <div className="min-w-0">
-        <h2 className="font-display text-4xl leading-none text-accent wrap-break-word sm:text-6xl">{sub.planName}</h2>
-        {!sub.valid ? (
-          <p className="mt-6 font-display text-[clamp(3rem,9vw,8rem)] leading-[0.95] text-ink">{sub.endTime ? `Ended ${formatDate(sub.endTime)}` : "Not active"}</p>
-        ) : days > 0 ? (
-          <p className="mt-8 flex flex-wrap items-baseline gap-x-5 text-ink">
-            <span className="-ml-[0.05em] font-display text-[clamp(7rem,22vw,19rem)] leading-[0.8]">
-              <RollingNumber value={String(days)} />
-            </span>
-            <span className="font-display text-3xl text-muted sm:text-5xl">{days === 1 ? "day left" : "days left"}</span>
-          </p>
-        ) : (
-          <p className="mt-6 font-display text-[clamp(3.5rem,10vw,9rem)] leading-[0.95] text-ink">Ends within a day</p>
+    <section aria-label="Your membership" className="mb-10 overflow-hidden rounded-lg border border-rule bg-surface shadow-card sm:mb-12">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule px-4 py-3.5 sm:px-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="text-lg font-semibold tracking-tight text-ink wrap-break-word">{sub.planName}</h2>
+          <Badge tone={s.tone}>{s.label}</Badge>
+        </div>
+        {sub.valid && (
+          <Button variant="quiet-danger" size="sm" className="-mr-2" onClick={() => setCancelling(true)}>
+            Cancel membership
+          </Button>
         )}
       </div>
 
-      <div>
-        <Ledger
+      <div className="grid divide-y divide-rule lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] lg:divide-x lg:divide-y-0">
+        <div className="flex flex-col justify-center px-4 py-5 sm:px-5 sm:py-6">
+          {!sub.valid ? (
+            <p className="text-2xl font-semibold tracking-tight text-ink">{sub.endTime ? `Ended ${formatDate(sub.endTime)}` : "Not active"}</p>
+          ) : days > 0 ? (
+            <>
+              <p className="text-[0.8125rem] font-medium text-muted">Time left</p>
+              <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-ink">
+                <span className="text-3xl font-semibold leading-9 tracking-tight">
+                  <RollingNumber value={String(days)} />
+                </span>
+                <span className="text-sm text-muted">{days === 1 ? "day left" : "days left"}</span>
+              </p>
+              <div aria-hidden="true" className="mt-4 h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-sunk">
+                <div className="h-full origin-left animate-rule-in rounded-full bg-accent [animation-delay:200ms]" style={{ width: `${used * 100}%` }} />
+              </div>
+              {term > 0 && (
+                <p className="mt-2 text-[0.8125rem] text-muted tnum">
+                  Day {Math.max(1, term - days)} of {term}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="text-2xl font-semibold tracking-tight text-ink">Ends within a day</p>
+          )}
+        </div>
+
+        <Facts
+          className="py-1"
           rows={[
             ["Started", formatDate(sub.startTime)],
             [sub.expired ? "Ended" : "Ends", formatDate(sub.endTime)],
@@ -152,11 +198,6 @@ function Current({ sub }: { sub: Subscription }) {
             ["Price", formatMoney(sub.price, sub.currency)],
           ]}
         />
-        {sub.valid && (
-          <Button variant="quiet-danger" className="-ml-4 mt-4 sm:-ml-5" onClick={() => setCancelling(true)}>
-            Cancel membership
-          </Button>
-        )}
       </div>
       <CancelDialog sub={sub} open={cancelling} onOpenChange={setCancelling} />
     </section>
@@ -200,7 +241,7 @@ function CancelDialog({ sub, open, onOpenChange }: { sub: Subscription; open: bo
             else cancel.mutate();
           }}
         >
-          <p className="leading-relaxed text-ink-soft">
+          <p className="text-sm leading-6 text-ink-soft">
             {sub.planName} ends right away, not on {formatDate(sub.endTime)}. You can’t borrow or renew until you join another plan, and books you have
             out are still due back.
           </p>
@@ -234,17 +275,21 @@ function Plans({ current, ready, onChoose }: { current: Subscription | null; rea
 
   return (
     <Section id="plans-heading" title={current ? "Other plans" : "Choose a plan"}>
-      {current && <p className="-mt-3 mb-8 max-w-[60ch] text-muted sm:-mt-5">You can be on one plan at a time. Choose another when {current.planName} ends.</p>}
+      {current && <p className="-mt-2 mb-4 max-w-[70ch] text-sm text-muted sm:-mt-3 sm:mb-5">You can be on one plan at a time. Choose another when {current.planName} ends.</p>}
       {plans.isPending || !ready ? (
-        <div className="border-t border-rule" role="status" aria-label="Loading plans">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading plans">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="border-b border-rule py-8">
-              <div className="skeleton h-14 w-1/2" />
+            <div key={i} className="rounded-lg border border-rule bg-surface p-5 shadow-card sm:p-6">
+              <div className="skeleton h-5 w-1/3 rounded" />
+              <div className="skeleton mt-3 h-4 w-3/4 rounded" />
+              <div className="skeleton mt-6 h-9 w-1/2 rounded" />
+              <div className="skeleton mt-6 h-4 w-2/3 rounded" />
             </div>
           ))}
         </div>
       ) : plans.isError ? (
         <EmptyState
+          className="bg-surface"
           title="Plans couldn’t load"
           description={errorMessage(plans.error)}
           action={
@@ -254,12 +299,12 @@ function Plans({ current, ready, onChoose }: { current: Subscription | null; rea
           }
         />
       ) : list.length === 0 ? (
-        <EmptyState title="No plans are open right now" description="New plans appear here when the library opens them." />
+        <EmptyState className="bg-surface" title="No plans are open right now" description="New plans appear here when the library opens them." />
       ) : (
-        <ul className="border-t border-rule">
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((p, i) => (
-            <li key={p.id} className="animate-rise border-b border-rule" style={{ animationDelay: `${i * 80}ms` }}>
-              <PlanRow plan={p} onChoose={current ? undefined : () => onChoose(p)} />
+            <li key={p.id} className="animate-rise [animation-duration:550ms]" style={{ animationDelay: `${i * 70}ms` }}>
+              <PlanCard plan={p} onChoose={current ? undefined : () => onChoose(p)} />
             </li>
           ))}
         </ul>
@@ -268,45 +313,40 @@ function Plans({ current, ready, onChoose }: { current: Subscription | null; rea
   );
 }
 
-/** When a plan can be chosen, the whole row is the button. */
-function PlanRow({ plan: p, onChoose }: { plan: SubscriptionPlan; onChoose?: () => void }) {
-  const soft = cn("text-muted", onChoose && "transition-colors duration-300 group-hover:text-on-accent group-focus-visible:text-on-accent");
-  const slide = onChoose && "transition-[color,translate] duration-500 ease-expo sm:group-hover:translate-x-6 sm:group-focus-visible:translate-x-6";
-  const slideBack = onChoose && "transition-[color,translate] duration-500 ease-expo sm:group-hover:-translate-x-6 sm:group-focus-visible:-translate-x-6";
-  const grid = "grid w-full gap-x-10 gap-y-4 text-left sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.7fr)_12rem]";
-
-  const body = (
-    <>
-      <span className={cn("min-w-0", slide)}>
-        <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <span className={cn("font-display leading-none wrap-break-word", onChoose ? "text-5xl sm:text-7xl" : "text-4xl")}>{p.name}</span>
-          {p.badgeText && <Badge tone="accent">{p.badgeText}</Badge>}
-        </span>
-        {p.description && <span className={cn("mt-3 block max-w-[52ch] leading-relaxed wrap-break-word", soft)}>{p.description}</span>}
-      </span>
-      <span className={cn("sm:col-start-1 lg:col-start-2", soft, slide)}>
-        {plural(p.maxBooksAllowed, "book")} at a time
-        <span className="block">Up to {plural(p.maxDaysPerBook, "day")} each</span>
-      </span>
-      <span className={cn("sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:text-right lg:col-start-3 lg:row-span-1", slideBack)}>
-        <span className={cn("block font-display leading-none tnum", onChoose ? "text-4xl sm:text-6xl" : "text-3xl")}>{formatMoney(p.price, p.currency)}</span>
-        <span className={cn("mt-1.5 block", soft)}>for {plural(p.durationDays, "day")}</span>
-        {onChoose && <span className="caps mt-5 inline-block border-b border-current pb-1">Choose {p.name}</span>}
-      </span>
-    </>
-  );
-
-  if (!onChoose) return <div className={cn(grid, "py-7")}>{body}</div>;
+/** A plan as a pricing card. Without onChoose (already on a plan) it only describes. */
+function PlanCard({ plan: p, onChoose }: { plan: SubscriptionPlan; onChoose?: () => void }) {
+  const featured = p.featured || !!p.badgeText;
   return (
-    <button
-      type="button"
-      onClick={onChoose}
+    <div
       className={cn(
-        grid,
-        "group relative isolate overflow-hidden py-9 text-ink transition-colors duration-500 ease-expo before:absolute before:inset-0 before:-z-10 before:origin-bottom before:scale-y-0 before:bg-accent before:transition-[scale] before:duration-500 before:ease-[cubic-bezier(0.16,1,0.3,1)] hover:text-on-accent hover:before:scale-y-100 focus-visible:text-on-accent focus-visible:before:scale-y-100",
+        "flex h-full flex-col rounded-lg border bg-surface p-5 shadow-card transition-[border-color,box-shadow] duration-200 sm:p-6",
+        featured ? "border-accent shadow-[0_0_0_1px_var(--accent)]" : "border-rule hover:border-rule-strong",
       )}
     >
-      {body}
-    </button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold text-ink wrap-break-word">{p.name}</h3>
+        {p.badgeText && <Badge tone="accent">{p.badgeText}</Badge>}
+      </div>
+      {p.description && <p className="mt-1.5 text-sm leading-6 text-muted wrap-break-word">{p.description}</p>}
+      <p className="mt-5 flex flex-wrap items-baseline gap-x-1.5">
+        <span className="text-3xl font-semibold tracking-tight text-ink tnum">{formatMoney(p.price, p.currency)}</span>
+        <span className="text-sm text-muted">for {plural(p.durationDays, "day")}</span>
+      </p>
+      <ul className="mt-5 flex-1 space-y-2.5 border-t border-rule pt-5 text-sm text-ink-soft">
+        <li className="flex items-start gap-2.5">
+          <Check className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          {plural(p.maxBooksAllowed, "book")} at a time
+        </li>
+        <li className="flex items-start gap-2.5">
+          <Check className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          Up to {plural(p.maxDaysPerBook, "day")} each
+        </li>
+      </ul>
+      {onChoose && (
+        <Button variant={featured ? "primary" : "secondary"} className="mt-6 w-full" onClick={onChoose}>
+          Choose {p.name}
+        </Button>
+      )}
+    </div>
   );
 }

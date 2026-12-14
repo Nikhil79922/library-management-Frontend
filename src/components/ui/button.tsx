@@ -4,31 +4,26 @@ import { cn } from "@/lib/utils";
 import { Spinner } from "./spinner";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "quiet-danger";
-type Size = "sm" | "md" | "lg" | "icon";
+type Size = "xs" | "sm" | "md" | "lg" | "icon";
 
-/*
-  Press feedback: the button sinks quickly (75ms while :active) and springs back at the slower base
-  duration on release. Tailwind v4's scale-* sets the `scale` property, so that is what transitions.
-*/
+/* Plain, solid controls. Only colour changes on hover; a press sinks the button by a hair. */
 const base =
-  "group/btn relative isolate inline-flex items-center justify-center gap-2 overflow-hidden whitespace-nowrap rounded-full select-none caps transition-[color,border-color,opacity,scale] duration-300 ease-out active:scale-[0.97] active:duration-75 disabled:pointer-events-none disabled:opacity-45 " +
-  // The fill: a disc-edged panel that rises from below on hover and keeps rising out of the top on leave.
-  "before:absolute before:inset-0 before:-z-10 before:origin-bottom before:scale-y-0 before:transition-[scale] before:duration-500 before:ease-[cubic-bezier(0.16,1,0.3,1)] hover:before:scale-y-100 focus-visible:before:scale-y-100";
+  "relative inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium select-none transition-[color,background-color,border-color,box-shadow,scale] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-paper hover:text-on-accent focus-visible:text-on-accent before:bg-accent",
-  secondary: "border border-rule-strong text-ink hover:border-ink hover:text-paper focus-visible:text-paper before:bg-ink",
-  ghost: "text-ink-soft hover:text-ink before:bg-sunk",
-  danger: "bg-danger text-paper before:bg-black/20",
-  "quiet-danger": "text-danger before:bg-danger-soft",
+  primary: "bg-accent text-on-accent shadow-card hover:bg-accent-hover",
+  secondary: "border border-rule-strong bg-surface text-ink shadow-card hover:bg-sunk",
+  ghost: "text-ink-soft hover:bg-sunk hover:text-ink",
+  danger: "bg-danger text-white shadow-card hover:bg-danger/90 dark:text-paper",
+  "quiet-danger": "text-danger hover:bg-danger-soft",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-4 pointer-coarse:h-11",
-  md: "h-10 px-5 pointer-coarse:h-11",
-  // Wide buttons travel further for the same scale, so they press a little less.
-  lg: "h-13 px-8 active:scale-[0.985]",
-  icon: "size-9 active:scale-[0.92] pointer-coarse:size-11",
+  xs: "h-7 px-2.5 text-[0.8125rem] pointer-coarse:h-10",
+  sm: "h-8 px-3 pointer-coarse:h-11",
+  md: "h-9 px-4 pointer-coarse:h-11",
+  lg: "h-11 px-6 text-[0.9375rem]",
+  icon: "size-9 pointer-coarse:size-11",
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -55,8 +50,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
           <Spinner className="size-4" />
         </span>
       )}
-      {/* Opacity rather than visibility: the label crossfades and stays the button's accessible name. */}
-      <span className={cn("inline-flex items-center gap-2 transition-opacity duration-150", loading && "opacity-0")}>{children}</span>
+      {/* Opacity rather than visibility: the label stays the button's accessible name while it works. */}
+      <span className={cn("inline-flex items-center gap-2", loading && "opacity-0")}>{children}</span>
     </button>
   );
 });

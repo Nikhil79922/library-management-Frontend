@@ -9,10 +9,11 @@ import type { BookLoan, BookResponse, LoanStatus } from "@/lib/api/types";
 import { queryKeys, useBooksById, useFinePolicy, useMyOpenLoans } from "@/lib/hooks";
 import { cn, dueLabel, formatDate, plural } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/misc";
+import { EmptyState, PageHeader } from "@/components/ui/misc";
 import { FilterTabs, Listing } from "@/components/library/listing";
 import { LoanBadge, isOpenLoan } from "@/components/library/status";
 import { LoanCover, OpenLoan, dueTone } from "@/components/member/loans";
+import { ListCard, cardRow, cardTabs } from "@/components/member/list-card";
 import { Section } from "@/components/member/section";
 
 type Tab = "ALL" | LoanStatus;
@@ -56,14 +57,15 @@ function OpenLoans() {
 
   if (open.isPending) {
     return (
-      <div className="grid gap-x-16 gap-y-10 xl:grid-cols-2" role="status" aria-label="Loading your loans">
+      <div className="grid gap-4 lg:grid-cols-2" role="status" aria-label="Loading your loans">
         {[0, 1].map((i) => (
-          <div key={i} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-9">
-            <div className="skeleton aspect-[2/3]" />
-            <div>
-              <div className="skeleton h-4 w-24" />
-              <div className="skeleton mt-4 h-14 w-3/4" />
-              <div className="skeleton mt-5 h-6 w-1/2" />
+          <div key={i} className="flex gap-5 rounded-lg border border-rule bg-surface p-5 shadow-card">
+            <div className="skeleton aspect-[2/3] w-24 shrink-0 rounded-sm" />
+            <div className="flex-1">
+              <div className="skeleton h-4 w-1/2 rounded" />
+              <div className="skeleton mt-2 h-3.5 w-1/3 rounded" />
+              <div className="skeleton mt-6 h-7 w-24 rounded" />
+              <div className="skeleton mt-8 h-1.5 w-full rounded-full" />
             </div>
           </div>
         ))}
@@ -73,9 +75,9 @@ function OpenLoans() {
 
   if (open.isError) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-rule pb-8">
-        <p className="text-muted">Your current loans couldn’t load. {errorMessage(open.error)}</p>
-        <Button variant="secondary" onClick={() => void open.refetch()}>
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-rule bg-surface px-4 py-4 shadow-card sm:px-5">
+        <p className="text-sm text-muted">Your current loans couldn’t load. {errorMessage(open.error)}</p>
+        <Button variant="secondary" size="sm" onClick={() => void open.refetch()}>
           Try again
         </Button>
       </div>
@@ -84,21 +86,23 @@ function OpenLoans() {
 
   if (loans.length === 0) {
     return (
-      <div className="flex flex-wrap items-end justify-between gap-6 py-4 sm:py-8">
-        <p className="max-w-[16ch] font-display text-4xl leading-[1.05] text-ink sm:text-6xl">You have nothing on loan.</p>
-        <ButtonLink href="/books" size="lg">
-          Browse the catalogue
-        </ButtonLink>
-      </div>
+      <EmptyState
+        className="bg-surface"
+        title="You have nothing on loan."
+        description="Find a book in the catalogue and borrow it from its page."
+        action={<ButtonLink href="/books">Browse the catalogue</ButtonLink>}
+      />
     );
   }
 
   return (
-    <section aria-label="On loan now" className={cn("grid gap-x-16 gap-y-12 sm:gap-y-16", loans.length > 1 && "xl:grid-cols-2")}>
-      {loans.map((loan, i) => (
-        <OpenLoan key={loan.id} loan={loan} book={books.get(loan.bookId)} large={loans.length === 1} index={i} />
-      ))}
-    </section>
+    <Section id="open-loans-heading" title="On loan now">
+      <div className={cn("grid gap-4", loans.length > 1 && "lg:grid-cols-2")}>
+        {loans.map((loan, i) => (
+          <OpenLoan key={loan.id} loan={loan} book={books.get(loan.bookId)} large={loans.length === 1} index={i} />
+        ))}
+      </div>
+    </Section>
   );
 }
 
@@ -115,25 +119,31 @@ function History() {
   if (tab === "ALL" && loans.data?.totalElements === 0) return null;
 
   return (
-    <Section id="history-heading" title="Every loan" className="mt-20 sm:mt-32">
-      <FilterTabs
-        id="loans"
-        label="Show loans"
-        value={tab}
-        options={TABS}
-        onChange={(t) => {
-          setTab(t);
-          setPage(0);
-        }}
-      />
-      <Listing
-        query={loans}
-        scope={tab}
-        noun={["loan", "loans"]}
-        onPageChange={setPage}
-        empty={EMPTY[tab]}
-        row={(loan) => <LoanRow loan={loan} book={books.get(loan.bookId)} />}
-      />
+    <Section id="history-heading" title="Every loan" className="mt-10 sm:mt-12">
+      <ListCard
+        tabs={
+          <FilterTabs
+            id="loans"
+            label="Show loans"
+            value={tab}
+            options={TABS}
+            className={cardTabs}
+            onChange={(t) => {
+              setTab(t);
+              setPage(0);
+            }}
+          />
+        }
+      >
+        <Listing
+          query={loans}
+          scope={tab}
+          noun={["loan", "loans"]}
+          onPageChange={setPage}
+          empty={EMPTY[tab]}
+          row={(loan) => <LoanRow loan={loan} book={books.get(loan.bookId)} />}
+        />
+      </ListCard>
     </Section>
   );
 }
@@ -148,22 +158,27 @@ function outcome(loan: BookLoan) {
 function LoanRow({ loan, book }: { loan: BookLoan; book: BookResponse | undefined }) {
   const open = isOpenLoan(loan);
   return (
-    <div className="grid grid-cols-[3rem_minmax(0,1fr)] gap-x-5 gap-y-3 py-5 md:grid-cols-[3.5rem_minmax(0,1fr)_13rem_9rem] md:items-center md:gap-x-8">
-      <div className="row-span-3 md:row-span-1">
+    <div
+      className={cn(
+        "grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-3 transition-colors hover:bg-sunk/40 md:grid-cols-[2.25rem_minmax(0,1fr)_12rem_9rem] md:gap-x-6",
+        cardRow,
+      )}
+    >
+      <div className="row-span-3 self-start md:row-span-1 md:self-center">
         <LoanCover book={book} />
       </div>
       <div className="min-w-0">
-        <Link href={`/books/${loan.bookId}`} className="tap inline-block font-display text-[1.375rem] leading-tight text-ink transition-colors wrap-break-word hover:text-accent sm:text-2xl">
+        <Link href={`/books/${loan.bookId}`} className="tap inline-block text-sm font-medium text-ink transition-colors wrap-break-word hover:text-accent">
           {book?.title ?? `Book ${loan.bookId}`}
         </Link>
-        <p className="mt-1 text-sm text-muted">
+        <p className="text-[0.8125rem] text-muted">
           Borrowed {formatDate(loan.checkoutDate)}
           {loan.renewalCount > 0 && `, renewed ${loan.renewalCount === 1 ? "once" : plural(loan.renewalCount, "time")}`}
         </p>
       </div>
-      <div className="text-sm">
+      <div className="text-[0.8125rem] md:text-sm">
         <p className={open ? dueTone(loan) : "text-muted"}>{outcome(loan)}</p>
-        {open && <p className="mt-0.5 text-muted tnum">{formatDate(loan.dueDate)}</p>}
+        {open && <p className="text-muted tnum">{formatDate(loan.dueDate)}</p>}
       </div>
       <div className="md:justify-self-end">
         <LoanBadge loan={loan} />

@@ -17,7 +17,7 @@ const refundedHow = (r: Refund) => `Refund ${refundRoute(r)}`;
 export function FineHistory({ fine, load }: { fine: Fine; load: (id: number) => Promise<History> }) {
   const history = useQuery({ queryKey: [...queryKeys.fines, "history", fine.id], queryFn: () => load(fine.id) });
 
-  if (history.isPending) return <div className="skeleton h-24 w-full" role="status" aria-label="Loading" />;
+  if (history.isPending) return <div className="skeleton h-24 w-full rounded-lg" role="status" aria-label="Loading" />;
   if (history.isError) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -47,20 +47,20 @@ export function FineHistory({ fine, load }: { fine: Fine; load: (id: number) => 
     entries.push({ key: "fine", at: fine.settledDate ?? fine.createdAt, what: how, amount: fine.paidAmount, badge: <PaymentBadge status="CONFIRMED" />, note: null });
   }
 
-  if (entries.length === 0) return <p className="text-muted">Nothing has been paid towards this fine.</p>;
+  if (entries.length === 0) return <p className="text-sm text-muted">Nothing has been paid towards this fine.</p>;
   return (
-    <ul className="divide-y divide-rule border-y border-rule">
+    <ul className="divide-y divide-rule overflow-hidden rounded-lg border border-rule text-sm">
       {entries.map((e) => (
-        <li key={e.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1.5 py-3.5">
+        <li key={e.key} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-1 px-3.5 py-3">
           <span className="min-w-0">
-            <span className="block text-ink">{e.what}</span>
-            <span className="block text-sm text-muted tnum">{formatDate(e.at)}</span>
+            <span className="block font-medium text-ink">{e.what}</span>
+            <span className="block text-[0.8125rem] text-muted tnum">{formatDate(e.at)}</span>
           </span>
-          <span className="text-right">
-            <span className="mb-1 block text-ink tnum">{e.amount < 0 ? `−${formatMoney(-e.amount)}` : formatMoney(e.amount)}</span>
-            {e.badge}
+          {e.badge}
+          <span className={e.amount < 0 ? "text-right font-medium text-danger tnum" : "text-right font-medium text-ink tnum"}>
+            {e.amount < 0 ? `−${formatMoney(-e.amount)}` : formatMoney(e.amount)}
           </span>
-          {e.note && <span className="col-span-full text-sm text-muted wrap-break-word">{e.note}</span>}
+          {e.note && <span className="col-span-full text-[0.8125rem] text-muted wrap-break-word">{e.note}</span>}
         </li>
       ))}
     </ul>

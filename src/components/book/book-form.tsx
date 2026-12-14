@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,6 +14,7 @@ import { applyFieldErrors, queryKeys, useGenreOptions } from "@/lib/hooks";
 import { todayIso } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, FormError, Input, Select, Switch, Textarea } from "@/components/ui/field";
+import { Panel, PanelHeader } from "@/components/ui/misc";
 import { BookCover } from "./book-cover";
 
 const FIELDS = [
@@ -75,7 +76,7 @@ export function BookForm({ book }: { book?: BookResponse }) {
   const { options: genres, isPending: genresLoading } = useGenreOptions("all");
   const [formError, setFormError] = useState<string | null>(null);
 
-  const { register, handleSubmit, control, formState, setError, setValue, reset } = useForm<BookFormValues>({
+  const { register, handleSubmit, control, formState, setError, setValue, getValues, reset } = useForm<BookFormValues>({
     resolver: zodResolver(isEdit ? bookUpdateSchema : bookSchema),
     defaultValues: toDefaults(book),
     mode: "onTouched",
@@ -86,6 +87,15 @@ export function BookForm({ book }: { book?: BookResponse }) {
     name: ["title", "author", "genreId", "coverImageUrl", "isbn", "description", "active"],
   });
   const genreName = genres.find((g) => g.id === Number(genreId))?.name;
+
+  // The genre list arrives after the form: once its options exist, show the chosen one again.
+  const genreCount = genres.length;
+  useEffect(() => {
+    if (genreCount > 0) {
+      const current = getValues("genreId");
+      if (current !== undefined && !Number.isNaN(current)) setValue("genreId", current);
+    }
+  }, [genreCount, getValues, setValue]);
 
   const save = useMutation({
     mutationFn: async (v: BookFormValues) => {
@@ -124,11 +134,11 @@ export function BookForm({ book }: { book?: BookResponse }) {
   const numberOpts = { valueAsNumber: true } as const;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-12">
-      <div className="min-w-0 space-y-10">
+    <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_19rem]">
+      <div className="min-w-0 space-y-5">
         <FormError message={formError} />
 
-        <Section title="Identification">
+        <Section title="Identification" description="How the book is found and told apart.">
           <Field label="Title" error={errors.title?.message} className="sm:col-span-2">
             <Input autoFocus={!isEdit} {...register("title")} />
           </Field>
@@ -138,7 +148,7 @@ export function BookForm({ book }: { book?: BookResponse }) {
           <Field label="ISBN" error={errors.isbn?.message} hint="10 or 13 digits, no hyphens">
             <Input
               inputMode="numeric"
-              className="tnum"
+              className="font-mono tnum"
               {...register("isbn", {
                 onChange: (e) => setValue("isbn", e.target.value.replace(/[\s-]/g, "").toUpperCase()),
               })}
@@ -146,13 +156,13 @@ export function BookForm({ book }: { book?: BookResponse }) {
           </Field>
         </Section>
 
-        <Section title="Classification">
+        <Section title="Classification" description="Where it sits in the catalogue.">
           <Field label="Genre" error={errors.genreId?.message}>
             <Select disabled={genresLoading} {...register("genreId", numberOpts)}>
               <option value="">{genresLoading ? "Loading genres…" : genres.length ? "Choose a genre" : "No genres yet: create one first"}</option>
               {genres.map((g) => (
                 <option key={g.id} value={g.id}>
-                  {" ".repeat(g.depth * 2)}
+                  {"\u2002".repeat(g.depth * 2)}
                   {g.name}
                   {!g.active ? " (inactive)" : ""}
                 </option>
@@ -170,7 +180,7 @@ export function BookForm({ book }: { book?: BookResponse }) {
           </Field>
         </Section>
 
-        <Section title="Holdings">
+        <Section title="Holdings" description="Copies on the shelf, length and price.">
           <Field label="Total copies" error={errors.totalCopies?.message}>
             <Input type="number" min={isEdit ? 0 : 1} inputMode="numeric" className="tnum" {...register("totalCopies", numberOpts)} />
           </Field>
@@ -185,7 +195,7 @@ export function BookForm({ book }: { book?: BookResponse }) {
           </Field>
         </Section>
 
-        <Section title="Description and cover">
+        <Section title="Description and cover" description="What members read about the book, and its picture.">
           <Field
             label="Description"
             error={errors.description?.message}
@@ -206,21 +216,21 @@ export function BookForm({ book }: { book?: BookResponse }) {
         </Section>
 
         {isEdit && (
-          <div className="rounded-lg border border-rule bg-surface p-4">
+          <Panel className="px-4 py-4 sm:px-5">
             <Switch
               checked={!!active}
               onChange={(v) => setValue("active", v, { shouldDirty: true })}
               label="Listed in the catalogue"
               description="Turn off to withdraw the book. Members won't see it, but its record is kept."
             />
-          </div>
+          </Panel>
         )}
 
-        <div className="flex flex-col-reverse gap-2 border-t border-rule pt-6 sm:flex-row sm:items-center sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
           <Button variant="secondary" onClick={() => router.back()}>
             Cancel
           </Button>
-          <Button type="submit" size="lg" loading={save.isPending}>
+          <Button type="submit" loading={save.isPending}>
             {isEdit ? "Save changes" : "Add book"}
           </Button>
         </div>
@@ -229,10 +239,10 @@ export function BookForm({ book }: { book?: BookResponse }) {
       {/* Below lg the preview sits above the form as a compact row (small cover beside its caption)
           so the first fields stay near the top of a phone screen. */}
       <aside className="order-first lg:order-none">
-        <div className="lg:sticky lg:top-8">
-          <p className="mb-3 hidden text-sm font-medium text-ink-soft lg:block">Preview</p>
-          <div className="flex items-center gap-4 sm:gap-5 lg:block">
-            <div className="w-24 shrink-0 sm:w-28 lg:w-full">
+        <Panel className="lg:sticky lg:top-[calc(var(--header)+1.5rem)]">
+          <PanelHeader title="Preview" className="hidden lg:flex" />
+          <div className="flex items-center gap-4 p-4 sm:gap-5 sm:p-5 lg:block">
+            <div className="w-20 shrink-0 sm:w-24 lg:mx-auto lg:w-full lg:max-w-[13rem]">
               <BookCover
                 title={title?.trim() || "Untitled"}
                 author={author?.trim() || "Author"}
@@ -241,24 +251,31 @@ export function BookForm({ book }: { book?: BookResponse }) {
                 coverImageUrl={coverImageUrl && /^https?:\/\//i.test(coverImageUrl) ? coverImageUrl : null}
               />
             </div>
-            <div className="min-w-0 lg:mt-3">
-              <p className="text-sm font-medium text-ink-soft lg:hidden">Preview</p>
-              <p className="mt-1 max-w-[42ch] text-xs leading-relaxed text-muted lg:mt-0">
+            <div className="min-w-0 lg:mt-4">
+              <p className="text-sm font-medium text-ink lg:hidden">Preview</p>
+              <p className="mt-0.5 text-[0.8125rem] leading-5 text-muted lg:mt-0">
                 Without a cover image, each book gets a binding generated from its title and ISBN.
               </p>
             </div>
           </div>
-        </div>
+        </Panel>
       </aside>
     </form>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** One card of the form: a titled group of fields, two to a row where there is room. */
+function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <fieldset>
-      <legend className="mb-4 font-display text-xl text-ink">{title}</legend>
-      <div className="grid gap-5 sm:grid-cols-2">{children}</div>
-    </fieldset>
+    <Panel>
+      <fieldset className="min-w-0">
+        {/* A floated legend is laid out like any block, so it can be the card's title row. */}
+        <legend className="float-left w-full border-b border-rule px-4 py-3 sm:px-5">
+          <span className="block text-[0.9375rem] font-semibold text-ink">{title}</span>
+          {description && <span className="block text-[0.8125rem] text-muted">{description}</span>}
+        </legend>
+        <div className="clear-both grid gap-x-4 gap-y-5 p-4 sm:grid-cols-2 sm:p-5">{children}</div>
+      </fieldset>
+    </Panel>
   );
 }

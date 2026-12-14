@@ -119,7 +119,7 @@ export function PaymentCallback() {
         <p>{errorMessage(verify.error)}</p>
         <p>
           If money has left your account, don’t pay again. Show the library desk this reference:{" "}
-          <span className="text-ink wrap-anywhere">{returned.request?.transactionId}</span>
+          <span className="font-mono text-[0.8125rem] text-ink wrap-anywhere">{returned.request?.transactionId}</span>
         </p>
       </PaymentOutcome>
     );

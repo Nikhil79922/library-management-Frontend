@@ -5,8 +5,25 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { LogOut, UserRound, X } from "lucide-react";
+import { MotionConfig } from "motion/react";
+import {
+  BadgeIndianRupee,
+  BookOpen,
+  CalendarClock,
+  ClipboardList,
+  LayoutDashboard,
+  Layers,
+  LogOut,
+  Menu,
+  ReceiptText,
+  Tags,
+  UserRound,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Logo, Mark, ThemeToggle } from "@/components/brand";
+import { CalmContext } from "@/components/shell/calm";
 import { useSession, useSignOut } from "@/lib/auth/use-session";
 import { wasSignedOutOnPurpose } from "@/lib/auth/session";
 import { cn, initials } from "@/lib/utils";
@@ -25,16 +42,36 @@ const MEMBER_NAV: NavItem[] = [
   { href: "/membership", label: "Membership" },
 ];
 
-const ADMIN_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Overview" },
-  { href: "/books", label: "Catalogue" },
-  { href: "/genres", label: "Genres" },
-  { href: "/desk/members", label: "Members" },
-  { href: "/desk/loans", label: "Loans" },
-  { href: "/desk/fines", label: "Fines" },
-  { href: "/desk/plans", label: "Plans" },
-  { href: "/desk/subscriptions", label: "Subscriptions" },
-  { href: "/desk/payments", label: "Payments" },
+interface StaffItem extends NavItem {
+  icon: LucideIcon;
+}
+
+/** The staff side's sidebar, in groups. */
+const STAFF_NAV: Array<{ group: string | null; items: StaffItem[] }> = [
+  { group: null, items: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }] },
+  {
+    group: "Library",
+    items: [
+      { href: "/books", label: "Catalogue", icon: BookOpen },
+      { href: "/genres", label: "Genres", icon: Tags },
+    ],
+  },
+  {
+    group: "Circulation",
+    items: [
+      { href: "/desk/loans", label: "Loans", icon: ClipboardList },
+      { href: "/desk/fines", label: "Fines", icon: ReceiptText },
+    ],
+  },
+  {
+    group: "Membership",
+    items: [
+      { href: "/desk/members", label: "Members", icon: Users },
+      { href: "/desk/subscriptions", label: "Subscriptions", icon: CalendarClock },
+      { href: "/desk/plans", label: "Plans", icon: Layers },
+    ],
+  },
+  { group: "Finance", items: [{ href: "/desk/payments", label: "Payments", icon: BadgeIndianRupee }] },
 ];
 
 const isActive = (pathname: string | null, href: string) => !!pathname && (pathname === href || pathname.startsWith(`${href}/`));
@@ -64,7 +101,7 @@ function TopNavLinks({ items, pathname }: { items: NavItem[]; pathname: string |
       const first = mark.style.opacity !== "1";
       mark.style.transitionDuration = first ? "0s" : "";
       mark.style.opacity = link ? "1" : "0";
-      if (link) mark.style.transform = `translateX(${link.offsetLeft + 8}px) scaleX(${(link.offsetWidth - 16) / 100})`;
+      if (link) mark.style.transform = `translateX(${link.offsetLeft + 12}px) scaleX(${(link.offsetWidth - 24) / 100})`;
     };
     place();
     const ro = new ResizeObserver(place);
@@ -73,7 +110,7 @@ function TopNavLinks({ items, pathname }: { items: NavItem[]; pathname: string |
   }, [pathname, items]);
 
   return (
-    <ul ref={list} className="relative flex items-stretch gap-6 2xl:gap-9">
+    <ul ref={list} className="relative flex items-stretch gap-1">
       {items.map((item) => {
         const active = isActive(pathname, item.href);
         return (
@@ -82,7 +119,7 @@ function TopNavLinks({ items, pathname }: { items: NavItem[]; pathname: string |
               href={item.href}
               aria-current={active ? "page" : undefined}
               // Padding (given back as margin) so the whole height of the bar around a word is the link.
-              className={cn("caps static -mx-2 flex items-center px-2 transition-colors duration-300", active ? "text-ink" : "text-muted hover:text-ink")}
+              className={cn("static flex items-center px-3 text-sm font-medium transition-colors duration-150", active ? "text-ink" : "text-muted hover:text-ink")}
             >
               <span className="relative flex h-full items-center">
                 {item.label}
@@ -96,7 +133,7 @@ function TopNavLinks({ items, pathname }: { items: NavItem[]; pathname: string |
         ref={line}
         role="presentation"
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 h-px w-[100px] origin-left bg-accent opacity-0 transition-transform duration-600 ease-expo"
+        className="pointer-events-none absolute -bottom-px left-0 h-0.5 w-[100px] origin-left bg-accent opacity-0 transition-transform duration-500 ease-expo"
       />
     </ul>
   );
@@ -143,7 +180,7 @@ function ActiveTopNav({ items }: { items: NavItem[] }) {
 }
 
 const menuItem =
-  "flex h-10 pointer-coarse:h-11 cursor-pointer items-center gap-2.5 px-3 text-sm text-ink-soft outline-none data-[highlighted]:bg-sunk data-[highlighted]:text-ink";
+  "flex h-9 pointer-coarse:h-11 cursor-pointer items-center gap-2.5 rounded-md px-3 text-sm text-ink-soft outline-none data-[highlighted]:bg-sunk data-[highlighted]:text-ink";
 
 function UserMenu() {
   const { user } = useSession();
@@ -153,7 +190,7 @@ function UserMenu() {
     <Dropdown.Root modal={false}>
       <Dropdown.Trigger
         aria-label={`Account menu for ${user.fullName}`}
-        className="flex size-10 items-center justify-center rounded-full border border-rule-strong font-display text-base text-ink transition-colors duration-300 hover:border-accent hover:text-accent data-[state=open]:border-accent pointer-coarse:size-11"
+        className="flex size-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent ring-1 ring-accent/20 transition-shadow duration-150 hover:ring-accent/50 data-[state=open]:ring-accent/60 pointer-coarse:size-11"
       >
         {initials(user.fullName) || "?"}
       </Dropdown.Trigger>
@@ -161,10 +198,10 @@ function UserMenu() {
         <Dropdown.Content
           align="end"
           sideOffset={10}
-          className="z-50 min-w-60 origin-(--radix-dropdown-menu-content-transform-origin) border border-rule-strong bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
+          className="z-50 min-w-60 origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-rule bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
         >
           <div className="px-3 pb-2 pt-3">
-            <p className="truncate font-display text-xl leading-tight text-ink">{user.fullName}</p>
+            <p className="truncate text-sm font-semibold text-ink">{user.fullName}</p>
             <p className="truncate text-sm text-muted">{user.email}</p>
           </div>
           <Dropdown.Separator className="my-1 h-px bg-rule" />
@@ -193,10 +230,9 @@ function FullMenu({ items, className }: { items: NavItem[]; className?: string }
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger
         aria-label="Open menu"
-        className={cn("inline-flex size-11 flex-col items-center justify-center gap-[7px] rounded-full border border-rule-strong transition-[border-color,scale] duration-200 hover:border-accent active:scale-90", className)}
+        className={cn("inline-flex size-10 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-sunk hover:text-ink pointer-coarse:size-11", className)}
       >
-        <span className="h-px w-4 bg-ink" />
-        <span className="h-px w-4 bg-ink" />
+        <Menu className="size-5" aria-hidden="true" />
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Content
@@ -211,15 +247,15 @@ function FullMenu({ items, className }: { items: NavItem[]; className?: string }
             <span onClick={close}>
               <Logo href="/dashboard" />
             </span>
-            <Dialog.Close aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-full border border-rule-strong text-ink transition-[border-color,scale] duration-200 hover:border-accent active:scale-90">
+            <Dialog.Close aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-md text-ink transition-colors hover:bg-sunk">
               <X className="size-4 animate-check-in [animation-delay:200ms] [animation-fill-mode:both]" />
             </Dialog.Close>
           </div>
-          <nav aria-label="Menu" className="flex flex-1 flex-col justify-center px-4 py-8 short:py-2 sm:px-8">
+          <nav aria-label="Menu" className="flex flex-1 flex-col px-4 py-4 short:py-2 sm:px-8">
             <ul className="short:grid short:grid-cols-2 short:gap-x-8">
               {items.map((item, i) => (
                 <li key={item.href} className="border-b border-rule">
-                  <Link href={item.href} onClick={close} className="block py-2.5 font-display text-[clamp(1.875rem,min(10vw,5.2dvh),2.75rem)] leading-none text-ink transition-colors hover:text-accent short:text-[1.625rem]">
+                  <Link href={item.href} onClick={close} className="block py-3 text-[clamp(1.375rem,min(7vw,4dvh),1.75rem)] font-semibold leading-tight tracking-tight text-ink transition-colors hover:text-accent short:text-xl">
                     <span className="line-mask" style={{ "--i": i * 0.5 + 1.5 } as React.CSSProperties}>
                       <span>{item.label}</span>
                     </span>
@@ -262,51 +298,213 @@ function useRequireSession() {
 export function AppShell({ children }: { children: React.ReactNode }) {
   const status = useRequireSession();
   const { canManage } = useSession();
-  useHeaderClicksDuringTransitions();
+
+  // The staff side's CSS drops entrance animations (see .calm in globals.css).
+  useEffect(() => {
+    document.documentElement.classList.toggle("calm", canManage);
+    return () => document.documentElement.classList.remove("calm");
+  }, [canManage]);
 
   if (status !== "authenticated") {
     return (
       <div className="flex min-h-dvh items-center justify-center" role="status" aria-live="polite">
         {/* Held back 300ms: a quick session restore goes straight to the app without a loading flash. */}
         <div className="flex animate-delayed-in flex-col items-center gap-4 text-ink">
-          <Mark className="size-12 animate-pulse" />
+          <Mark className="size-10 animate-pulse" />
           <p className="text-sm text-muted">{status === "loading" ? "Opening the library…" : "Taking you to sign in…"}</p>
         </div>
       </div>
     );
   }
 
-  const items = canManage ? ADMIN_NAV : MEMBER_NAV;
+  return canManage ? <StaffShell>{children}</StaffShell> : <MemberShell>{children}</MemberShell>;
+}
 
+const skipLink = "sr-only z-50 rounded-md bg-ink px-3 py-2 text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3";
+
+function MemberShell({ children }: { children: React.ReactNode }) {
+  useHeaderClicksDuringTransitions();
   return (
     <div className="min-h-dvh animate-fade-in">
-      <a
-        href="#main"
-        className="sr-only z-50 bg-ink px-3 py-2 text-paper focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
-      >
+      <a href="#main" className={skipLink}>
         Skip to content
       </a>
 
       {/* Named, so it stays put and on top while the pages under it change (see globals.css). On touch
           screens it's solid: blurring what scrolls beneath it costs frames. */}
       <header
-        className="sticky top-0 z-40 border-b border-rule bg-paper/85 backdrop-blur-md pointer-coarse:bg-paper pointer-coarse:backdrop-blur-none"
+        className="sticky top-0 z-40 border-b border-rule bg-surface/90 backdrop-blur-md pointer-coarse:bg-surface pointer-coarse:backdrop-blur-none"
         style={{ viewTransitionName: "site-header" }}
       >
-        <div className="mx-auto flex h-(--header) max-w-[92rem] items-center justify-between gap-6 px-4 sm:px-8 lg:px-12">
-          <Logo href="/dashboard" />
-          <TopNav items={items} className={canManage ? "xl:flex" : "lg:flex"} />
+        <div className="mx-auto flex h-(--header) max-w-[80rem] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-8 self-stretch">
+            <Logo href="/dashboard" />
+            <TopNav items={MEMBER_NAV} className="lg:flex" />
+          </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <UserMenu />
-            <FullMenu items={items} className={canManage ? "xl:hidden" : "lg:hidden"} />
+            <FullMenu items={MEMBER_NAV} className="lg:hidden" />
           </div>
         </div>
       </header>
 
-      <main id="main" className="mx-auto min-w-0 max-w-[92rem] px-4 pb-24 pt-8 sm:px-8 sm:pt-12 short:pt-5 lg:px-12">
+      <main id="main" className="mx-auto min-w-0 max-w-[80rem] px-4 pb-24 pt-8 sm:px-6 sm:pt-10 short:pt-5 lg:px-8">
         {children}
       </main>
     </div>
+  );
+}
+
+/* ---------------- Staff ---------------- */
+
+const flatStaffNav = STAFF_NAV.flatMap(({ group, items }) => items.map((item) => ({ ...item, group })));
+
+function StaffNavLinks({ pathname, onNavigate }: { pathname: string | null; onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-5 px-3 py-4">
+      {STAFF_NAV.map(({ group, items }) => (
+        <div key={group ?? "top"}>
+          {group && <p className="eyebrow mb-1 px-2.5">{group}</p>}
+          <ul className="flex flex-col gap-0.5">
+            {items.map((item) => {
+              const active = isActive(pathname, item.href);
+              const Icon = item.icon;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors duration-100 pointer-coarse:h-11",
+                      active ? "bg-accent-soft font-medium text-accent" : "text-ink-soft hover:bg-sunk hover:text-ink",
+                    )}
+                  >
+                    <Icon className={cn("size-4 shrink-0", active ? "text-accent" : "text-muted")} aria-hidden="true" />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function ActiveStaffNav({ onNavigate }: { onNavigate?: () => void }) {
+  return <StaffNavLinks pathname={usePathname()} onNavigate={onNavigate} />;
+}
+
+/** usePathname suspends under dynamic routes with Cache Components, so each use sits in its own Suspense leaf. */
+function StaffNav({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <Suspense fallback={<StaffNavLinks pathname={null} />}>
+      <ActiveStaffNav onNavigate={onNavigate} />
+    </Suspense>
+  );
+}
+
+function StaffBrand() {
+  return (
+    <div className="flex h-14 shrink-0 items-center gap-2 border-b border-rule px-5">
+      <Logo href="/dashboard" />
+      <span className="rounded border border-rule-strong px-1.5 text-[0.6875rem] font-medium leading-5 text-muted">Admin</span>
+    </div>
+  );
+}
+
+/** Small screens: the sidebar slides in from the left. */
+function StaffDrawer() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger
+        aria-label="Open menu"
+        className="-ml-1.5 inline-flex size-9 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-sunk hover:text-ink pointer-coarse:size-11 lg:hidden"
+      >
+        <Menu className="size-5" aria-hidden="true" />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[#0c111d]/40 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out dark:bg-black/60" />
+        <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-rule bg-surface shadow-pop focus:outline-none data-[state=open]:animate-drawer-in data-[state=closed]:animate-drawer-out">
+          <Dialog.Title className="sr-only">Menu</Dialog.Title>
+          <Dialog.Description className="sr-only">Main navigation</Dialog.Description>
+          <div className="relative">
+            <StaffBrand />
+            <Dialog.Close aria-label="Close menu" className="absolute right-2 top-2.5 inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-sunk hover:text-ink pointer-coarse:size-11 pointer-coarse:top-1.5">
+              <X className="size-4" />
+            </Dialog.Close>
+          </div>
+          <StaffNav onNavigate={() => setOpen(false)} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function CrumbsFor({ pathname }: { pathname: string | null }) {
+  const item = flatStaffNav.filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  if (!item) return null;
+  return (
+    <p className="flex min-w-0 items-center gap-1.5 text-sm">
+      {item.group && (
+        <>
+          <span className="text-muted">{item.group}</span>
+          <span className="text-rule-strong" aria-hidden="true">
+            /
+          </span>
+        </>
+      )}
+      <span className="truncate font-medium text-ink">{item.label}</span>
+    </p>
+  );
+}
+
+function ActiveCrumbs() {
+  return <CrumbsFor pathname={usePathname()} />;
+}
+
+/**
+ * The staff side: a fixed sidebar of sections, a slim bar with where you are, and the page in a wide
+ * column. No page transitions or smooth scrolling; motion components run reduced.
+ */
+function StaffShell({ children }: { children: React.ReactNode }) {
+  return (
+    <CalmContext value={true}>
+      <MotionConfig reducedMotion="always">
+        <div className="min-h-dvh bg-paper lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+          <a href="#main" className={skipLink}>
+            Skip to content
+          </a>
+          <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto border-r border-rule bg-surface lg:flex">
+            <StaffBrand />
+            <StaffNav />
+          </aside>
+          <div className="flex min-w-0 flex-col">
+            <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 border-b border-rule bg-surface px-4 sm:px-6 lg:px-8">
+              <StaffDrawer />
+              <span className="lg:hidden">
+                <Logo href="/dashboard" />
+              </span>
+              <div className="hidden min-w-0 flex-1 lg:block">
+                <Suspense fallback={null}>
+                  <ActiveCrumbs />
+                </Suspense>
+              </div>
+              <div className="ml-auto flex items-center gap-1.5">
+                <ThemeToggle />
+                <UserMenu />
+              </div>
+            </header>
+            <main id="main" className="w-full min-w-0 max-w-[100rem] flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+              {children}
+            </main>
+          </div>
+        </div>
+      </MotionConfig>
+    </CalmContext>
   );
 }

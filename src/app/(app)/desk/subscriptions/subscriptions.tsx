@@ -4,14 +4,107 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { MemberLink, useMembersById } from "@/components/desk/members";
 import { SubscriptionState } from "@/components/desk/subscription-state";
 import { DESK_PAGE_SIZE, useClampPage, useListParams } from "@/components/desk/use-list-params";
-import { Listing } from "@/components/library/listing";
+import { DataTable, IdCell, TwoLine, type Column } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/misc";
 import { subscriptionsApi } from "@/lib/api/endpoints";
+import type { Subscription, UserResponse } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-config";
-import { cn, formatDate, formatMoney, plural } from "@/lib/utils";
+import { formatDate, formatMoney, plural } from "@/lib/utils";
 
-const grid =
-  "md:grid md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.1fr)_7.5rem_minmax(0,1fr)_5.5rem] md:items-start md:gap-x-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_9rem_8rem_8rem_7rem_7rem]";
+/** Keeps a row's height while the name behind it loads. */
+const blank = " ";
+
+function timeLeft(s: Subscription) {
+  if (!s.valid || s.daysRemaining == null) return null;
+  return s.daysRemaining === 0 ? "Under a day" : plural(s.daysRemaining, "day");
+}
+
+function columns(members: Map<number, UserResponse>): Column<Subscription>[] {
+  return [
+    { key: "id", header: "ID", className: "w-16", cell: (s) => <IdCell id={s.id} /> },
+    {
+      key: "member",
+      header: "Member",
+      cell: (s) => {
+        const member = members.get(s.userId);
+        return (
+          <TwoLine
+            className="max-w-64"
+            primary={<MemberLink id={s.userId} member={member} className="text-ink" truncate />}
+            secondary={member?.email ?? blank}
+          />
+        );
+      },
+    },
+    {
+      key: "plan",
+      header: "Plan",
+      cell: (s) => (
+        <TwoLine
+          className="max-w-56"
+          primary={s.planName}
+          secondary={
+            <>
+              <span className="font-mono text-xs">{s.planCode}</span> · {plural(s.durationDays, "day")}
+            </>
+          }
+        />
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (s) => (
+        <div className="max-w-60">
+          <SubscriptionState subscription={s} />
+          {s.cancellationReason && (
+            <p className="mt-0.5 truncate text-[0.8125rem] text-muted" title={s.cancellationReason}>
+              Reason for cancelling: {s.cancellationReason}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "start",
+      header: "Started",
+      className: "whitespace-nowrap",
+      cell: (s) => (s.startTime ? <span className="tnum">{formatDate(s.startTime)}</span> : <span className="text-muted">Not started</span>),
+    },
+    {
+      key: "end",
+      header: "Ends",
+      className: "whitespace-nowrap",
+      cell: (s) => {
+        const left = timeLeft(s);
+        return (
+          <div className="tnum">
+            <div>{formatDate(s.endTime)}</div>
+            {left && <div className="text-[0.8125rem] text-muted">{left} left</div>}
+          </div>
+        );
+      },
+    },
+    {
+      key: "limits",
+      header: "Limits",
+      className: "whitespace-nowrap",
+      cell: (s) => (
+        <div className="tnum">
+          <div>{plural(s.maxBooksAllowed, "book")}</div>
+          <div className="text-[0.8125rem] text-muted">{plural(s.maxDaysPerBook, "day")} each</div>
+        </div>
+      ),
+    },
+    {
+      key: "price",
+      header: "Price",
+      align: "right",
+      className: "whitespace-nowrap",
+      cell: (s) => <span className="font-medium text-ink">{formatMoney(s.price, s.currency)}</span>,
+    },
+  ];
+}
 
 export function Subscriptions() {
   const list = useListParams();
@@ -28,59 +121,15 @@ export function Subscriptions() {
   return (
     <>
       <PageHeader title="Subscriptions" description="Every membership taken out, newest first. Each keeps the price and limits it was bought with." />
-      <Listing
+      <DataTable
         query={query}
+        caption="Subscriptions, newest first"
+        className="relative"
+        columns={columns(members)}
+        minWidth="min-w-[960px]"
         noun={["subscription", "subscriptions"]}
         empty={{ title: "No subscriptions yet", description: "Memberships show up here as members choose a plan." }}
         onPageChange={(p) => list.goTo(p)}
-        header={
-          <div className={grid}>
-            <span>Member</span>
-            <span>Plan</span>
-            <span>Status</span>
-            <span className="xl:hidden">Dates</span>
-            <span className="hidden xl:block">Started</span>
-            <span className="hidden xl:block">Ends</span>
-            <span className="hidden text-right xl:block">Time left</span>
-            <span className="text-right">Price</span>
-          </div>
-        }
-        row={(s) => {
-          const left = s.valid && s.daysRemaining != null ? (s.daysRemaining === 0 ? "Under a day" : plural(s.daysRemaining, "day")) : null;
-          return (
-            <div className={cn("relative py-5", grid)}>
-              <MemberLink id={s.userId} member={members.get(s.userId)} className="pr-20 md:pr-0" />
-              <div className="min-w-0 text-sm leading-6 md:text-base">
-                <p className="text-ink-soft wrap-break-word">{s.planName}</p>
-                <p className="text-sm text-muted wrap-break-word">{s.planCode}</p>
-              </div>
-              <div className="mt-3 md:mt-0">
-                <SubscriptionState subscription={s} />
-              </div>
-              <div className="mt-2 text-sm leading-6 text-ink-soft tnum md:mt-0 xl:hidden">
-                {s.startTime ? (
-                  <p>
-                    {formatDate(s.startTime)} to {formatDate(s.endTime)}
-                  </p>
-                ) : (
-                  <p className="text-muted">Not started</p>
-                )}
-                {left && <p className="text-muted">{left} left</p>}
-              </div>
-              <p className="hidden text-sm leading-6 text-ink-soft tnum xl:block">
-                {s.startTime ? formatDate(s.startTime) : <span className="text-muted">Not started</span>}
-              </p>
-              <p className="hidden text-sm leading-6 text-ink-soft tnum xl:block">{formatDate(s.endTime)}</p>
-              <p className="hidden text-right text-sm leading-6 text-ink-soft tnum xl:block">{left ?? "—"}</p>
-              <p className="absolute right-0 top-5 leading-6 text-ink tnum pointer-coarse:leading-11 md:static md:text-right md:pointer-coarse:leading-6">
-                {formatMoney(s.price, s.currency)}
-              </p>
-              {s.cancellationReason && (
-                <p className="mt-2 text-sm text-muted wrap-break-word md:col-span-full">Reason for cancelling: {s.cancellationReason}</p>
-              )}
-            </div>
-          );
-        }}
       />
     </>
   );

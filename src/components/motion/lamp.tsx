@@ -4,10 +4,16 @@ import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 /** `.lamp-light` is twice the size of its box and hangs from the middle, so half its own width is the whole box. */
+
+/**
+ * A soft, neutral spotlight in place of the stylesheet's warm one: the page's own dark tones, with a
+ * faint wash of its text colour where the light falls. Painted once; it only ever moves.
+ */
 const place = (x: number, y: number) => `translate3d(${((x - 0.5) * 50).toFixed(3)}%, ${((y - 0.5) * 50).toFixed(3)}%, 0)`;
 
 /**
- * The reading lamp: a pool of warm light over whatever is inside, everything else in the dark.
+ * The reading lamp: a pool of light over whatever is inside, everything else in the dark. The box always
+ * uses the dark theme, so it reads as a picture whichever theme the page is in.
  * It follows the pointer with a little inertia; with no pointer (touch, or before the first move)
  * it wanders slowly on its own. Under reduced motion it stays put.
  *
@@ -70,7 +76,7 @@ export function Lamp({
   }, [rx, ry]);
 
   return (
-    <div ref={box} className={cn("relative overflow-hidden bg-[#0a0a09]", className)}>
+    <div ref={box} className={cn("dark relative overflow-hidden bg-paper text-ink", className)}>
       {children}
       <span ref={light} aria-hidden="true" className="lamp-light" style={{ transform: place(rx, ry) }} />
     </div>

@@ -5,38 +5,39 @@
 @custom-variant short (@media (max-height: 500px));
 
 /*
-  Donrifa: "the reading lamp". A dark library lit in antique gold. Dark is the house theme;
-  the light theme is bone paper with the same gold, deepened for contrast.
+  Donrifa: a working library system. Light is the house theme: white surfaces on a cool grey page,
+  slate text, and one blue for what can be acted on. Dark keeps the same roles.
 */
 :root,
 .light {
-  --paper: #f4f3ef;
-  --surface: #fbfaf7;
-  --surface-sunk: #e9e6de;
-  --ink: #0e0d0b;
-  --ink-soft: #37332c;
-  --muted: #676157;
-  --rule: #dcd8cd;
-  --rule-strong: #b9b2a3;
-  --accent: #7d5d22;
-  --accent-hover: #63481a;
-  --accent-soft: #efe6d0;
-  --on-accent: #fbfaf7;
-  --ok: #2c6545;
-  --ok-soft: #e2ece2;
-  --warn: #95550f;
-  --warn-soft: #f6e6cf;
-  --danger: #a3302a;
-  --danger-soft: #f7e3e1;
-  --focus: #7d5d22;
-  --shadow-book: 0 1px 0 rgba(14, 13, 11, 0.08), 0 18px 34px -18px rgba(14, 13, 11, 0.5);
-  --shadow-pop: 0 30px 70px -30px rgba(14, 13, 11, 0.5);
+  --paper: #f6f7f9;
+  --surface: #ffffff;
+  --surface-sunk: #f1f3f6;
+  --ink: #101828;
+  --ink-soft: #344054;
+  --muted: #667085;
+  --rule: #e4e7ec;
+  --rule-strong: #d0d5dd;
+  --accent: #2459d8;
+  --accent-hover: #1c48b4;
+  --accent-soft: #eef3ff;
+  --on-accent: #ffffff;
+  --ok: #067647;
+  --ok-soft: #ecfdf3;
+  --warn: #b54708;
+  --warn-soft: #fffaeb;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --focus: #2459d8;
+  --shadow-book: 0 1px 2px rgba(16, 24, 40, 0.08), 0 8px 20px -10px rgba(16, 24, 40, 0.35);
+  --shadow-pop: 0 12px 32px -8px rgba(16, 24, 40, 0.18), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
   color-scheme: light;
 }
 
 /* Height of the app's header, for whatever sticks below it. */
 :root {
-  --header: 4.5rem;
+  --header: 4rem;
 }
 @media (max-height: 500px) {
   :root {
@@ -45,27 +46,28 @@
 }
 
 .dark {
-  --paper: #0a0a09;
-  --surface: #12110f;
-  --surface-sunk: #1b1916;
-  --ink: #f2ede1;
-  --ink-soft: #cfc8b8;
-  --muted: #999080;
-  --rule: #272420;
-  --rule-strong: #413c34;
-  --accent: #d6b56c;
-  --accent-hover: #e8cc8c;
-  --accent-soft: #221c10;
-  --on-accent: #0a0a09;
-  --ok: #94c3a0;
-  --ok-soft: #132018;
-  --warn: #e3a861;
-  --warn-soft: #271c0d;
-  --danger: #ee9184;
-  --danger-soft: #2e1512;
-  --focus: #d6b56c;
-  --shadow-book: 0 1px 0 rgba(255, 255, 255, 0.04), 0 22px 40px -18px rgba(0, 0, 0, 0.95);
-  --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.95);
+  --paper: #0c0e12;
+  --surface: #13161c;
+  --surface-sunk: #1a1e26;
+  --ink: #eceef2;
+  --ink-soft: #c5cad3;
+  --muted: #8d95a3;
+  --rule: #232833;
+  --rule-strong: #323947;
+  --accent: #7ea2ff;
+  --accent-hover: #a1bcff;
+  --accent-soft: #172036;
+  --on-accent: #0c0e12;
+  --ok: #6fcf97;
+  --ok-soft: #0f241a;
+  --warn: #f0b464;
+  --warn-soft: #2a1f0e;
+  --danger: #f8958a;
+  --danger-soft: #2c1513;
+  --focus: #7ea2ff;
+  --shadow-book: 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px -12px rgba(0, 0, 0, 0.9);
+  --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
   color-scheme: dark;
 }
 
@@ -90,29 +92,18 @@
   --color-danger-soft: var(--danger-soft);
   --color-focus: var(--focus);
 
-  --font-sans: var(--font-jost), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Square, engraved edges. Only buttons, badges and avatars are round. */
-  --radius-sm: 1px;
-  --radius-md: 2px;
-  --radius-lg: 2px;
-  --radius-xl: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
 
   --shadow-book: var(--shadow-book);
   --shadow-pop: var(--shadow-pop);
-
-  /* Modular scale (1.25, major third) anchored at 16px. */
-  --text-xs: 0.75rem;
-  --text-sm: 0.875rem;
-  --text-base: 1rem;
-  --text-lg: 1.25rem;
-  --text-xl: 1.5625rem;
-  --text-2xl: 1.953rem;
-  --text-3xl: 2.441rem;
-  --text-4xl: 3.052rem;
-  --text-5xl: 3.815rem;
-  --text-6xl: 4.768rem;
+  --shadow-card: var(--shadow-card);
 
   /*
     Motion tokens. Only opacity and transforms are animated, so everything stays on the compositor.
@@ -127,11 +118,13 @@
   --animate-fade-out: fade-out 120ms cubic-bezier(0.4, 0, 1, 1) both;
   --animate-overlay-in: fade-in 200ms ease-out;
   --animate-overlay-out: fade-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
-  --animate-dialog-in: dialog-in 380ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-dialog-in: dialog-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-dialog-out: dialog-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
   /* Phones: dialogs are sheets that rise from the bottom edge, and drop back from wherever a drag left them. */
   --animate-sheet-in: sheet-in 480ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-sheet-out: sheet-out 240ms cubic-bezier(0.4, 0, 1, 1) both;
+  --animate-drawer-in: drawer-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-drawer-out: drawer-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
   --animate-menu-page-in: menu-page-in 520ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-menu-page-out: menu-page-out 280ms cubic-bezier(0.4, 0, 1, 1) both;
   /* Menus scale from their trigger: pair with origin-(--radix-dropdown-menu-content-transform-origin). */
@@ -158,12 +151,12 @@
 }
 /* Dialogs are centred with margins, not translate(-50%), so these transforms stand alone. */
 @keyframes dialog-in {
-  from { opacity: 0; transform: translateY(24px) scale(0.985); }
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
   to { opacity: 1; transform: none; }
 }
 @keyframes dialog-out {
   from { opacity: 1; transform: none; }
-  to { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 0; transform: translateY(4px) scale(0.99); }
 }
 @keyframes sheet-in {
   from { transform: translateY(100%); }
@@ -172,6 +165,14 @@
 @keyframes sheet-out {
   from { transform: translateY(var(--drag, 0px)); }
   to { transform: translateY(100%); }
+}
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes drawer-out {
+  from { transform: none; }
+  to { transform: translateX(-100%); }
 }
 @keyframes menu-page-in {
   from { transform: translateY(-100%); }
@@ -263,11 +264,12 @@
     background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
-        -webkit-font-smoothing: antialiased;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   ::selection {
-    background: color-mix(in oklab, var(--accent) 30%, transparent);
+    background: color-mix(in oklab, var(--accent) 22%, transparent);
   }
   :focus-visible {
     outline: 2px solid var(--focus);
@@ -285,11 +287,11 @@
 }
 
 @layer components {
+  /* Headings and figures: the same face, heavier and set tighter. */
   .font-display {
-    font-family: var(--font-serif);
-    font-optical-sizing: auto;
-    letter-spacing: -0.018em;
-    font-weight: 400;
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
+    font-weight: 600;
   }
   .tnum {
     font-variant-numeric: tabular-nums lining-nums;
@@ -345,7 +347,7 @@
     animation-play-state: paused;
   }
   /*
-    Lamp light: darkness with a warm hole in its middle. It is twice the size of its box and only
+    Lamp light: darkness with a soft pool of light in its middle. It is twice the size of its box and only
     ever moves by transform (set by <Lamp>), so the gradients are painted once and then just slide.
   */
   .lamp-light {
@@ -354,8 +356,13 @@
     pointer-events: none;
     will-change: transform;
     background:
-      radial-gradient(circle 22vmax at center, rgba(214, 170, 90, 0.2), transparent),
-      radial-gradient(circle 40vmax at center, rgba(10, 10, 9, 0.12), rgba(10, 10, 9, 0.72) 55%, rgba(10, 10, 9, 0.95));
+      radial-gradient(circle 24vmax at center, color-mix(in oklab, var(--ink) 9%, transparent), transparent),
+      radial-gradient(
+        circle 42vmax at center,
+        color-mix(in oklab, var(--paper) 10%, transparent),
+        color-mix(in oklab, var(--paper) 70%, transparent) 55%,
+        color-mix(in oklab, var(--paper) 94%, transparent)
+      );
   }
   /* One shelf of the spine wall: a tile wider than its box, sliding by exactly one tile. Grows with the screen. */
   .shelf {
@@ -370,12 +377,18 @@
   @keyframes shelf {
     to { transform: translateX(calc(var(--tile) * -1)); }
   }
-  /* Small engraved capitals for buttons, navigation and table heads. */
+  /* Labels on buttons, tabs and navigation. */
   .caps {
-    font-size: 0.6875rem;
+    font-size: 0.875rem;
     font-weight: 500;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
+    letter-spacing: 0;
+  }
+  /* Small headings over groups and table columns. */
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--muted);
   }
   /* Underline that draws in from the left and leaves to the right. */
   .draw-link {
@@ -399,12 +412,16 @@
     min-height: 0;
     overflow: hidden;
   }
-  /* Touch: small links get a 44px tap area without taking any more room. */
+  /* Touch: small links get a 44px tap area without taking any more room. Table links and sortable headings too. */
   @media (pointer: coarse) {
-    .tap {
+    .tap,
+    td a,
+    th button {
       position: relative;
     }
-    .tap::after {
+    .tap::after,
+    td a::after,
+    th button::after {
       content: "";
       position: absolute;
       inset-inline: 0;
@@ -431,6 +448,13 @@
   [data-restored] :is(.line-mask > span, .animate-rise, .animate-rule-in, .animate-cover-in, .skeleton) {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
+  }
+  /*
+    The staff side is a working tool: no entrances, no drawn lines, no rising rows. Things are simply
+    there, and only hover, focus and dialogs move.
+  */
+  .calm :is(.line-mask > span, .animate-rise, .animate-rule-in, .animate-cover-in, .reveal, .animate-line-up) {
+    animation: none !important;
   }
   /* Content that arrives as it scrolls into view (native scroll timelines; visible where unsupported). */
   @supports (animation-timeline: view()) {

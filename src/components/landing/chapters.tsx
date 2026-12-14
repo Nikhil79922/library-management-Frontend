@@ -2,27 +2,35 @@
 
 import { useEffect, useRef } from "react";
 import { BookCover } from "@/components/book/book-cover";
+import { Badge, type Tone } from "@/components/ui/misc";
 
 /*
- * A loan, start to finish, as four full-screen panels bound in book cloth. Each wipes up over the
+ * A loan, start to finish, as four full-screen dark panels. Each wipes up over the
  * one before while the old panel's contents slide away. The section is a tall track with a sticky
  * stage (no scroll hijacking); GSAP only maps scroll position onto the wipe. The wipe is a panel
  * moving up inside a clipping box moving the other way, so nothing is repainted as you scroll.
  */
 
-function Slip({ title = "Date due", rows, stamp }: { title?: string; rows: Array<[string, string]>; stamp?: string }) {
+/** A loan record as the app shows it: a small light card, tilted a little, in a dark panel. */
+function Slip({ title = "Date due", rows, stamp, tone = "accent" }: { title?: string; rows: Array<[string, string]>; stamp?: string; tone?: Tone }) {
   return (
-    <div className="relative w-[min(23rem,80vw)] rotate-[-3deg] bg-[#f3eee0] px-6 pb-20 pt-6 lg:w-[min(34rem,42vw)] lg:px-10 lg:pb-32 lg:pt-9 lg:text-xl text-[#1b1813] shadow-[0_40px_60px_-30px_rgba(0,0,0,.8)]">
-      <p className="border-b-2 border-[#1b1813] pb-2 font-display text-4xl lg:pb-4 lg:text-6xl">{title}</p>
-      {rows.map(([a, b], i) => (
-        <p key={i} className="flex h-11 items-center justify-between border-b lg:h-16 border-[#1b1813]/25 tnum">
-          <span>{a}</span>
-          <span>{b}</span>
-        </p>
-      ))}
-      {stamp && (
-        <span className="absolute bottom-5 right-6 rotate-[-7deg] border-2 border-[#a3302a] px-4 pb-1 font-display text-3xl text-[#a3302a] lg:bottom-9 lg:right-10 lg:text-5xl">{stamp}</span>
-      )}
+    <div className="light w-[min(22rem,80vw)] -rotate-2 overflow-hidden rounded-xl border border-rule bg-surface text-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,.75)] lg:w-[min(30rem,38vw)]">
+      <div className="flex items-center justify-between gap-3 border-b border-rule px-5 py-3.5 lg:px-7 lg:py-5">
+        <p className="text-base font-semibold lg:text-xl">{title}</p>
+        {stamp && (
+          <Badge tone={tone} className="lg:px-2.5 lg:py-0.5 lg:text-sm">
+            {stamp}
+          </Badge>
+        )}
+      </div>
+      <div className="divide-y divide-rule px-5 pb-1 lg:px-7">
+        {rows.map(([a, b], i) => (
+          <p key={i} className="flex h-11 items-center justify-between gap-4 text-sm tnum lg:h-14 lg:text-base">
+            <span className="text-muted">{a}</span>
+            <span className="font-medium">{b}</span>
+          </p>
+        ))}
+      </div>
     </div>
   );
 }
@@ -31,7 +39,7 @@ const CHAPTERS = [
   {
     title: "Find it",
     body: "Search by title, author, ISBN or publisher. Every record shows how many copies are on the shelf right now.",
-    cloth: "#16382b",
+    cloth: "#102a4c",
     art: (
       <div className="flex w-[min(52rem,86vw)] max-h-full items-end justify-center">
         {[
@@ -49,20 +57,20 @@ const CHAPTERS = [
   {
     title: "Borrow it",
     body: "Choose a loan of 5 to 50 days. Your due date is set the moment you check out.",
-    cloth: "#5a1f2b",
-    art: <Slip rows={[["Checked out", "3 Mar"], ["Loan", "21 days"], ["Due back", "24 Mar"]]} stamp="24 Mar" />,
+    cloth: "#24224d",
+    art: <Slip rows={[["Checked out", "3 Mar"], ["Loan", "21 days"], ["Due back", "24 Mar"]]} stamp="Due 24 Mar" />,
   },
   {
     title: "Keep it longer",
     body: "Not finished? Renew twice, seven days each time, as long as nothing is overdue.",
-    cloth: "#1c2e4d",
-    art: <Slip rows={[["Due back", "24 Mar"], ["First renewal", "31 Mar"], ["Second renewal", "7 Apr"]]} stamp="+7 days" />,
+    cloth: "#0e3a3d",
+    art: <Slip title="Renewals" rows={[["Due back", "24 Mar"], ["First renewal", "31 Mar"], ["Second renewal", "7 Apr"]]} stamp="+7 days" />,
   },
   {
     title: "Bring it back",
     body: "A late book costs ₹5 a day and never more than ₹500. Pay online and you’re borrowing again.",
-    cloth: "#6d4a14",
-    art: <Slip title="Receipt" rows={[["4 days late", "₹20"], ["Paid online", "₹20"], ["Owing", "₹0"]]} stamp="Returned" />,
+    cloth: "#1e2533",
+    art: <Slip title="Receipt" rows={[["4 days late", "₹20"], ["Paid online", "₹20"], ["Owing", "₹0"]]} stamp="Returned" tone="ok" />,
   },
 ];
 
@@ -117,7 +125,7 @@ export function Chapters() {
 
   return (
     <section ref={track} aria-label="How borrowing works" className="relative motion-safe:h-[420vh]">
-      <div className="text-[#f4efe2] motion-safe:sticky motion-safe:top-0 motion-safe:h-dvh motion-safe:overflow-hidden">
+      <div className="text-white motion-safe:sticky motion-safe:top-0 motion-safe:h-dvh motion-safe:overflow-hidden">
         {CHAPTERS.map((c, i) => (
           <article
             key={c.title}
@@ -125,33 +133,35 @@ export function Chapters() {
             className={`motion-safe:absolute motion-safe:inset-0 motion-safe:overflow-hidden motion-safe:will-change-transform ${i > 0 ? "motion-safe:[transform:translateY(100%)]" : ""}`}
           >
             <div
-              className={`flex min-h-dvh flex-col justify-between gap-8 px-5 pb-10 pt-24 short:pb-5 short:pt-14 sm:px-10 sm:pb-14 lg:px-14 motion-safe:h-full motion-safe:min-h-0 motion-safe:will-change-transform ${i > 0 ? "motion-safe:[transform:translateY(-100%)]" : ""}`}
+              className={`flex min-h-dvh flex-col justify-between gap-8 px-5 pb-10 pt-24 short:pb-5 short:pt-14 sm:px-8 sm:pb-14 motion-safe:h-full motion-safe:min-h-0 motion-safe:will-change-transform ${i > 0 ? "motion-safe:[transform:translateY(-100%)]" : ""}`}
               style={{
                 backgroundColor: c.cloth,
-                backgroundImage:
-                  "radial-gradient(120% 90% at 70% 20%, rgba(255,255,255,.10), transparent 55%, rgba(0,0,0,.45)), repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 1px, transparent 1px 3px)",
+                backgroundImage: "radial-gradient(110% 90% at 72% 18%, rgba(255,255,255,.09), transparent 55%, rgba(0,0,0,.4))",
               }}
             >
               <div className="flex min-h-0 flex-1 items-center justify-center short:absolute short:inset-y-0 short:right-[4vw] lg:justify-end lg:pr-[6vw]">
                 <div data-art="" className="short:[zoom:0.6]">{c.art}</div>
               </div>
-              <div data-copy="" className="relative z-10 mt-auto flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
-                <h2 className="overflow-hidden pb-[0.12em] font-display text-[3.5rem] leading-[0.95] sm:text-8xl short:text-6xl lg:text-[9.5rem]">
-                  <span data-title="" className="block">
-                    {c.title}
-                  </span>
-                </h2>
-                <p className="max-w-[38ch] text-lg short:text-base leading-relaxed text-[#f4efe2]/85 lg:pb-5">{c.body}</p>
+              <div data-copy="" className="relative z-10 mx-auto mt-auto flex w-full max-w-[76rem] flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+                <div>
+                  <p className="mb-2 text-sm font-medium text-white/60 sm:mb-3">Step {i + 1}</p>
+                  <h2 className="overflow-hidden pb-[0.16em] text-[2.75rem] font-semibold leading-[1.02] tracking-[-0.04em] sm:text-6xl short:text-4xl lg:text-7xl">
+                    <span data-title="" className="block">
+                      {c.title}
+                    </span>
+                  </h2>
+                </div>
+                <p className="max-w-[40ch] text-base leading-7 text-white/80 short:text-sm sm:text-lg sm:leading-8 lg:pb-2">{c.body}</p>
               </div>
             </div>
           </article>
         ))}
-        <div aria-hidden="true" className="absolute left-5 top-24 hidden short:top-6 items-center gap-4 text-sm tnum motion-safe:flex sm:left-10 lg:left-14">
+        <div aria-hidden="true" className="absolute left-5 top-24 hidden items-center gap-4 text-sm font-medium text-white/80 tnum short:top-6 motion-safe:flex sm:left-[max(2rem,calc((100%-76rem)/2))]">
           <span>
             <span data-count="">1</span> / {CHAPTERS.length}
           </span>
-          <span className="relative h-px w-28 bg-white/25">
-            <span data-bar="" className="absolute inset-0 origin-left bg-white" style={{ transform: "scaleX(0.02)" }} />
+          <span className="relative h-0.5 w-28 overflow-hidden rounded-full bg-white/20">
+            <span data-bar="" className="absolute inset-0 origin-left rounded-full bg-white" style={{ transform: "scaleX(0.02)" }} />
           </span>
         </div>
       </div>

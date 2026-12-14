@@ -5,8 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Mark } from "@/components/brand";
 
 /*
- * The page curtain: a black sheet with a gold leading edge that rises over the page, holds while
- * the next route commits, then lifts away. It covers moves between the public pages, sign-in and
+ * The page curtain: a sheet in the page colour, with a thin accent leading edge, that rises over the
+ * page, holds while the next route commits, then lifts away. It covers moves between the public pages, sign-in and
  * the library itself. Pages inside the library use the quicker PageTransition instead.
  */
 
@@ -98,11 +98,11 @@ export function Curtain() {
         ref={ref}
         aria-hidden="true"
         style={{ viewTransitionClass: "above" } as React.CSSProperties}
-        className="invisible fixed inset-0 z-[90] flex items-center justify-center border-t-2 border-[#d6b56c] bg-[#0a0a09] text-[#f2ede1]"
+        className="invisible fixed inset-0 z-[90] flex items-center justify-center border-t-2 border-accent bg-paper text-ink"
       >
-        <span data-mark="" className="flex items-center gap-4">
-          <Mark className="size-10" />
-          <span className="font-display text-5xl leading-none">Donrifa</span>
+        <span data-mark="" className="flex items-center gap-3">
+          <Mark className="size-9" />
+          <span className="text-2xl font-semibold leading-none tracking-tight">Donrifa</span>
         </span>
       </div>
       <Suspense fallback={null}>

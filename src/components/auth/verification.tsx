@@ -22,7 +22,7 @@ export function StepIndicator({ steps, current }: { steps: string[]; current: nu
     <motion.ol
       layout="position"
       transition={{ layout: { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] } }}
-      className="mb-9 flex items-center gap-2"
+      className="mb-8 flex items-center gap-2"
       aria-label="Registration progress"
     >
       {steps.map((label, i) => {
@@ -149,7 +149,7 @@ export function EmailVerifyStep({
       }}
     >
       <div>
-        <h2 className="font-display text-4xl leading-tight text-ink">Check your email</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-ink">Check your email</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           We sent a 6-digit code to <span className="font-medium text-ink">{maskEmail(email)}</span>. It expires after 5
           minutes, and you have 3 tries.
@@ -240,7 +240,7 @@ export function PhoneVerifyStep({
       }}
     >
       <div>
-        <h2 className="font-display text-4xl leading-tight text-ink">Confirm your phone</h2>
+        <h2 className="text-xl font-semibold tracking-tight text-ink">Confirm your phone</h2>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           {sending && !sent
             ? "Sending a code…"

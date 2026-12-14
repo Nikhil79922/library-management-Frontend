@@ -8,14 +8,14 @@ import { cn } from "@/lib/utils";
  * Date inputs: iOS centres the value and shows nothing when empty, so left-align it like other fields.
  */
 const control =
-  "w-full min-w-0 rounded-md border border-rule-strong bg-transparent px-3 text-base text-ink placeholder:text-muted/70 transition-[border-color,box-shadow] duration-150 hover:border-ink-soft/60 focus:outline-none focus-visible:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:cursor-not-allowed disabled:bg-sunk disabled:text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15 pointer-fine:text-[0.9375rem] [&>option]:bg-surface [&::-webkit-date-and-time-value]:text-left";
+  "w-full min-w-0 rounded-md border border-rule-strong bg-surface px-3 text-base text-ink shadow-card placeholder:text-muted/80 transition-[border-color,box-shadow] duration-150 hover:border-muted/60 focus:outline-none focus-visible:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:cursor-not-allowed disabled:bg-sunk disabled:text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-danger/15 pointer-fine:text-sm [&>option]:bg-surface [&::-webkit-date-and-time-value]:text-left";
 const touchHeight = "pointer-coarse:min-h-11";
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={cn(control, "h-11", touchHeight, className)} {...props} />;
+  return <input ref={ref} className={cn(control, "h-10 pointer-fine:h-9", touchHeight, className)} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
@@ -33,7 +33,7 @@ export const Select = forwardRef<
 >(function Select({ className, containerClassName, children, ...props }, ref) {
   return (
     <div className={cn("relative min-w-0", containerClassName)}>
-      <select ref={ref} className={cn(control, "h-11 appearance-none truncate pr-9", touchHeight, className)} {...props}>
+      <select ref={ref} className={cn(control, "h-10 appearance-none truncate pr-9 pointer-fine:h-9", touchHeight, className)} {...props}>
         {children}
       </select>
       <svg
@@ -70,7 +70,7 @@ export function Field({ label, error, hint, optional, className, aside, children
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <label htmlFor={id} className="text-sm font-medium text-ink-soft">
+        <label htmlFor={id} className="text-[0.8125rem] font-medium text-ink-soft">
           {label}
           {optional && <span className="ml-1.5 font-normal text-muted">(optional)</span>}
         </label>

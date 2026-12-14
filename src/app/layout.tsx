@@ -13,17 +13,17 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Dark is the house theme whatever the device prefers; ThemeToggle keeps this in step.
-  themeColor: "#0a0a09",
+  // Light is the house theme whatever the device prefers; ThemeToggle keeps this in step.
+  themeColor: "#f6f7f9",
   // Android: the keyboard shrinks the page instead of covering it, so bottom sheets stay in view.
   interactiveWidget: "resizes-content",
 };
 
 /**
- * Runs before paint. Dark is the house theme; a visitor's own choice wins. Also marks repeat visits
+ * Runs before paint. Light is the house theme; a visitor's own choice wins. Also marks repeat visits
  * so the landing intro plays once per browser session and never flashes.
  */
-const bootScript = `(function(){var c=document.documentElement.classList;try{if(localStorage.getItem('donrifa-theme')!=='light')c.add('dark');if(sessionStorage.getItem('donrifa-intro'))c.add('intro-seen');}catch(e){c.add('dark','intro-seen');}})();`;
+const bootScript = `(function(){var c=document.documentElement.classList;try{if(localStorage.getItem('donrifa-theme')==='dark'){c.add('dark');var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#0c0e12';}if(sessionStorage.getItem('donrifa-intro'))c.add('intro-seen');}catch(e){c.add('intro-seen');}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

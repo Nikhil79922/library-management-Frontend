@@ -67,25 +67,26 @@ function PlanForm({ state, onDone }: { state: NonNullable<PlanDialogState>; onDo
   return (
     <form
       noValidate
-      className="space-y-6"
+      className="space-y-5"
       onSubmit={handleSubmit((v) => {
         setFormError(null);
         save.mutate(v);
       })}
     >
       <FormError message={formError} />
-      <div className="grid gap-x-5 gap-y-6 sm:grid-cols-[minmax(0,1fr)_14rem]">
+      {/* Two columns from sm: what the plan is, then what it costs, how long it lasts and what it lends. */}
+      <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
         <Field label="Name" error={errors.name?.message}>
           <Input autoFocus {...register("name")} />
         </Field>
         <Field label="Plan code" error={errors.planCode?.message}>
-          <Input autoComplete="off" spellCheck={false} {...register("planCode")} />
+          <Input autoComplete="off" spellCheck={false} className="font-mono" {...register("planCode")} />
+        </Field>
+        <Field label="Description" error={errors.description?.message} className="sm:col-span-2">
+          <Textarea rows={3} className="min-h-20" {...register("description")} />
         </Field>
       </div>
-      <Field label="Description" error={errors.description?.message}>
-        <Textarea rows={3} className="min-h-20" {...register("description")} />
-      </Field>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-5 border-t border-rule pt-5">
         <Field label="Price" error={errors.price?.message}>
           <Input type="number" min={0} step="0.01" inputMode="decimal" className="tnum" {...register("price", number)} />
         </Field>
@@ -102,46 +103,52 @@ function PlanForm({ state, onDone }: { state: NonNullable<PlanDialogState>; onDo
         <Field label="Length in days" error={errors.durationDays?.message}>
           <Input type="number" min={1} inputMode="numeric" className="tnum" {...register("durationDays", number)} />
         </Field>
+        <Field label="Display order" error={errors.displayOrder?.message} hint="Lower comes first">
+          <Input type="number" min={0} inputMode="numeric" className="tnum" {...register("displayOrder", number)} />
+        </Field>
         <Field label="Books at a time" error={errors.maxBooksAllowed?.message}>
           <Input type="number" min={1} inputMode="numeric" className="tnum" {...register("maxBooksAllowed", number)} />
         </Field>
         <Field label="Days per book" error={errors.maxDaysPerBook?.message}>
           <Input type="number" min={1} inputMode="numeric" className="tnum" {...register("maxDaysPerBook", number)} />
         </Field>
-        <Field label="Display order" error={errors.displayOrder?.message} hint="Lower comes first">
-          <Input type="number" min={0} inputMode="numeric" className="tnum" {...register("displayOrder", number)} />
+      </div>
+      <div className="space-y-5 border-t border-rule pt-5">
+        <Field label="Badge" optional error={errors.badgeText?.message} hint="A short label on the plan, such as “Most popular”">
+          <Input {...register("badgeText")} />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-md border border-rule bg-sunk/50 p-3.5">
+            <Switch
+              checked={active}
+              onChange={(v) => setValue("active", v, { shouldDirty: true })}
+              label="Active"
+              description="Members can only buy active plans."
+            />
+          </div>
+          <div className="rounded-md border border-rule bg-sunk/50 p-3.5">
+            <Switch
+              checked={featured}
+              onChange={(v) => setValue("featured", v, { shouldDirty: true })}
+              label="Featured"
+              description="Marks this plan out from the others."
+            />
+          </div>
+        </div>
+        <Field
+          label="Admin notes"
+          optional
+          error={errors.adminNotes?.message}
+          hint={
+            plan
+              ? "Saving replaces any notes this plan already has, and they can’t be shown here. Leave this empty and they’re erased."
+              : "Members don’t see these. Once saved, they can’t be read back here."
+          }
+        >
+          <Textarea rows={2} className="min-h-20" {...register("adminNotes")} />
         </Field>
       </div>
-      <Field label="Badge" optional error={errors.badgeText?.message} hint="A short label on the plan, such as “Most popular”">
-        <Input {...register("badgeText")} />
-      </Field>
-      <div className="divide-y divide-rule border-y border-rule *:py-4">
-        <Switch
-          checked={active}
-          onChange={(v) => setValue("active", v, { shouldDirty: true })}
-          label="Active"
-          description="Members can only buy active plans."
-        />
-        <Switch
-          checked={featured}
-          onChange={(v) => setValue("featured", v, { shouldDirty: true })}
-          label="Featured"
-          description="Marks this plan out from the others."
-        />
-      </div>
-      <Field
-        label="Admin notes"
-        optional
-        error={errors.adminNotes?.message}
-        hint={
-          plan
-            ? "Saving replaces any notes this plan already has, and they can’t be shown here. Leave this empty and they’re erased."
-            : "Members don’t see these. Once saved, they can’t be read back here."
-        }
-      >
-        <Textarea rows={2} className="min-h-20" {...register("adminNotes")} />
-      </Field>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-2 border-t border-rule pt-4 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
