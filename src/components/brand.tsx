@@ -22,7 +22,7 @@ export function Logo({ className, href = "/" }: { className?: string; href?: str
   return (
     <Link href={href} className={cn("inline-flex items-center gap-2.5 text-ink pointer-coarse:min-h-11", className)} aria-label="Folio home">
       <Mark />
-      <span className="text-lg font-semibold leading-none tracking-tight">Folio</span>
+      <span className="font-heading text-xl font-semibold leading-none tracking-[-0.01em] calm:text-lg calm:tracking-tight">Folio</span>
     </Link>
   );
 }

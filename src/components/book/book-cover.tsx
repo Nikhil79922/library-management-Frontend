@@ -11,7 +11,7 @@ interface BookCoverProps {
   seed?: string;
   coverImageUrl?: string | null;
   className?: string;
-  /** Lift slightly on hover of a parent `.group`. */
+  /** Lift by 2px on hover or keyboard focus of a parent `.group`. */
   interactive?: boolean;
   priority?: boolean;
 }
@@ -32,7 +32,9 @@ export function BookCover({ title, author, genre, seed, coverImageUrl, className
     <div
       className={cn(
         "@container relative aspect-[2/3] w-full overflow-hidden rounded-[2px_4px_4px_2px] shadow-book",
-        interactive && "origin-left transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] [transform:perspective(900px)] group-hover:[transform:perspective(900px)_rotateY(-14deg)_translateY(-4px)]",
+        // A book taken a hair off the shelf: 2px up, its shadow a little longer. Nothing turns or tilts.
+        interactive &&
+          "transition-[translate,box-shadow] duration-300 ease-settle group-hover:-translate-y-0.5 group-hover:shadow-[0_2px_3px_rgba(21,32,27,0.12),0_16px_30px_-14px_rgba(21,32,27,0.55)] group-focus-visible:-translate-y-0.5 dark:group-hover:shadow-[0_1px_0_rgba(255,255,255,0.05),0_18px_34px_-14px_rgba(0,0,0,0.95)]",
         className,
       )}
       style={{ backgroundColor: b.cloth, color: b.ink }}
@@ -100,6 +102,32 @@ export function BookCover({ title, author, genre, seed, coverImageUrl, className
   );
 }
 
+/**
+ * The cover as an object: the book turned a little on its stand so its spine shows, with the thickness of
+ * its boards and a shadow where it meets the surface. For the one large cover on a book's page.
+ */
+export function BookObject({ className, ...cover }: Omit<BookCoverProps, "interactive">) {
+  const b = bindingFor(cover.seed ?? `${cover.title}|${cover.author}`);
+  return (
+    <div className={cn("relative [perspective:2400px]", className)}>
+      {/* Where the book meets the surface it stands on. */}
+      <div aria-hidden="true" className="absolute inset-x-[4%] -bottom-[2.5%] h-[7%] rounded-[50%] bg-[#0b1410]/35 blur-xl dark:bg-black/70" />
+      <div className="relative [transform-style:preserve-3d] [transform:rotateY(20deg)]">
+        {/* The spine, at right angles to the cover: cloth over the boards, with its foil bands. */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 w-[9%] origin-left [transform:rotateY(90deg)]"
+          style={{
+            backgroundColor: b.cloth,
+            backgroundImage: `linear-gradient(90deg, rgba(0,0,0,.42), rgba(0,0,0,.22) 60%, rgba(0,0,0,.34)), linear-gradient(${b.foil}, ${b.foil}) 50% 9% / 60% 1px no-repeat, linear-gradient(${b.foil}, ${b.foil}) 50% 91% / 60% 1px no-repeat`,
+          }}
+        />
+        <BookCover {...cover} className="shadow-[0_1px_2px_rgba(11,20,16,0.18),0_30px_50px_-24px_rgba(11,20,16,0.7)] dark:shadow-[0_1px_2px_rgba(0,0,0,0.5),0_30px_50px_-20px_rgba(0,0,0,0.95)]" />
+      </div>
+    </div>
+  );
+}
+
 function GeneratedFace({
   title,
   author,
@@ -114,14 +142,18 @@ function GeneratedFace({
   foil: string;
 }) {
   const long = title.length > 38;
+  // Sizes are in cqw (hundredths of the cover's width). A long single word, "Frankenstein" or "Middlemarch",
+  // steps the title down until it fits its measure instead of being cut off at the edge.
+  const longestWord = Math.max(...title.split(/\s+/).map((w) => w.length));
+  const fit = (size: number, measure: number) => ({ fontSize: `${Math.min(size, measure / (Math.max(longestWord, 1) * 0.58)).toFixed(2)}cqw` });
 
   if (variant === 1) {
     return (
       <div className="absolute inset-0 flex flex-col justify-between py-[9cqw] pl-[14cqw] pr-[9cqw]">
-        <p className="text-[6cqw] font-medium uppercase tracking-[0.14em] opacity-80 line-clamp-1">{author}</p>
+        <p className="text-[6.5cqw] font-medium tracking-[0.02em] opacity-85 line-clamp-1">{author}</p>
         <div>
           <div className="mb-[4cqw] h-px w-[26cqw]" style={{ background: foil }} />
-          <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.02]", long ? "text-[11cqw] line-clamp-5" : "text-[14cqw] line-clamp-4")}>
+          <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.02]", long ? "line-clamp-5" : "line-clamp-4")} style={fit(long ? 11 : 14, 77)}>
             {title}
           </p>
           {genre && <p className="mt-[4cqw] text-[5.5cqw] italic opacity-75 font-display line-clamp-1">{genre}</p>}
@@ -135,11 +167,11 @@ function GeneratedFace({
       <div className="absolute inset-0 flex flex-col items-center px-[10cqw] pb-[9cqw] pt-[16cqw] text-center">
         {/* Pasted paper label */}
         <div className="w-full rounded-[2px] bg-[#f4f1e8] px-[6cqw] py-[7cqw] text-[#1d2420] shadow-[0_1px_2px_rgba(0,0,0,.25)]">
-          <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.05]", long ? "text-[9.5cqw] line-clamp-5" : "text-[11.5cqw] line-clamp-4")}>
+          <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.05]", long ? "line-clamp-5" : "line-clamp-4")} style={fit(long ? 9.5 : 11.5, 68)}>
             {title}
           </p>
           <div className="mx-auto my-[4cqw] h-px w-[18cqw] bg-[#1d2420]/40" />
-          <p className="text-[5.5cqw] uppercase tracking-[0.12em] line-clamp-2">{author}</p>
+          <p className="font-display text-[6.5cqw] font-normal italic tracking-normal line-clamp-2">{author}</p>
         </div>
         {genre && <p className="mt-auto font-display text-[6cqw] italic opacity-80 line-clamp-1">{genre}</p>}
       </div>
@@ -148,12 +180,14 @@ function GeneratedFace({
 
   return (
     <div className="absolute inset-[6cqw] left-[11cqw] flex flex-col items-center border px-[6cqw] py-[9cqw] text-center" style={{ borderColor: `${foil}aa` }}>
-      <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.06]", long ? "text-[10cqw] line-clamp-6" : "text-[12.5cqw] line-clamp-5")}>{title}</p>
+      <p className={cn("-mb-[0.2em] pb-[0.2em] font-display leading-[1.06]", long ? "line-clamp-6" : "line-clamp-5")} style={fit(long ? 10 : 12.5, 70)}>
+        {title}
+      </p>
       <svg viewBox="0 0 40 8" className="my-[5cqw] w-[22cqw]" aria-hidden="true">
         <path d="M0 4h15M25 4h15" stroke={foil} strokeWidth="1" />
         <circle cx="20" cy="4" r="2" fill={foil} />
       </svg>
-      <p className="text-[6cqw] tracking-[0.06em] opacity-90 line-clamp-2">{author}</p>
+      <p className="text-[6cqw] tracking-[0.02em] opacity-90 line-clamp-2">{author}</p>
       {genre && (
         <p className="mt-auto font-display text-[5.5cqw] italic line-clamp-1" style={{ color: foil }}>
           {genre}

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AutoHeight } from "@/components/motion/auto-height";
 import { AnimatePresence } from "motion/react";
@@ -24,7 +24,9 @@ import {
   RedirectIfSignedIn,
 } from "@/components/auth/auth-bits";
 import { EmailVerifyStep, PhoneVerifyStep, StepIndicator, StepMotion } from "@/components/auth/verification";
+import { setCardName } from "@/components/auth/card-name";
 import { useOnHide } from "../use-on-hide";
+import { useClientSearchParam } from "@/lib/use-search-param";
 
 type Values = z.infer<typeof registerSchema>;
 const STEPS = ["Your details", "Verify email", "Verify phone"];
@@ -35,6 +37,9 @@ export function RegisterFlow() {
   const [email, setEmail] = useState("");
   const [phoneLabel, setPhoneLabel] = useState("");
   const completed = useRef(false);
+  // A plan picked on the landing page (/register?plan=CODE) is waiting on the membership page afterwards.
+  const plan = useClientSearchParam("plan")?.trim();
+  const afterJoining = plan ? `/membership?plan=${encodeURIComponent(plan)}` : "/dashboard";
 
   // Next.js keeps this page mounted (hidden) after the redirect to the dashboard.
   // Once registration has finished, start over next time instead of showing a
@@ -45,13 +50,17 @@ export function RegisterFlow() {
     setStep(0);
     setEmail("");
     setPhoneLabel("");
+    setCardName("");
   });
 
   return (
     <>
-      <RedirectIfSignedIn />
+      <RedirectIfSignedIn to={afterJoining} />
       {step === 0 && (
-        <AuthHeading title="Create your account" description="Join to browse the catalogue and see what's available." />
+        <AuthHeading
+          title="Create your account"
+          description="Join Folio to borrow from the whole catalogue. You'll choose a plan once your account is ready."
+        />
       )}
       <StepIndicator steps={STEPS} current={step} />
       <AutoHeight>
@@ -59,6 +68,7 @@ export function RegisterFlow() {
           {step === 0 && (
             <StepMotion stepKey="details">
               <DetailsStep
+                signInHref={plan ? `/login?next=${encodeURIComponent(afterJoining)}` : "/login"}
                 onDone={(e, phone) => {
                   setEmail(e);
                   setPhoneLabel(phone);
@@ -80,7 +90,7 @@ export function RegisterFlow() {
                 autoSend
                 onVerified={(auth) => {
                   completed.current = true;
-                  signIn(auth, "/dashboard");
+                  signIn(auth, afterJoining);
                 }}
               />
             </StepMotion>
@@ -91,14 +101,19 @@ export function RegisterFlow() {
   );
 }
 
-function DetailsStep({ onDone }: { onDone: (email: string, phoneLabel: string) => void }) {
+function DetailsStep({ onDone, signInHref }: { onDone: (email: string, phoneLabel: string) => void; signInHref: string }) {
   const [error, setError] = useState<string | null>(null);
   const [existingEmail, setExistingEmail] = useState<string | null>(null);
-  const { register, handleSubmit, formState, setError: setFieldError, setValue } = useForm<Values>({
+  const { register, handleSubmit, formState, setError: setFieldError, setValue, control } = useForm<Values>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { fullName: "", username: "", email: "", password: "", countryIso: "", phone: "" },
+    // Most members join from India; anyone else picks their country.
+    defaultValues: { fullName: "", username: "", email: "", password: "", countryIso: "IN", phone: "" },
   });
   const errors = formState.errors;
+
+  // The library card beside the form (its edge above it on phones) shows the name as it's typed.
+  const fullName = useWatch({ control, name: "fullName" });
+  useEffect(() => setCardName(fullName ?? ""), [fullName]);
 
   // Never leave a typed password in a hidden, preserved copy of this page.
   useOnHide(() => setValue("password", ""));
@@ -142,7 +157,7 @@ function DetailsStep({ onDone }: { onDone: (email: string, phoneLabel: string) =
     <>
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <FormError message={error} />
-        <Field label="Full name" error={errors.fullName?.message}>
+        <Field label="Full name" error={errors.fullName?.message} hint="As you'd like it on your library card.">
           <Input autoComplete="name" autoFocus {...register("fullName")} />
         </Field>
         <Field label="Username" error={errors.username?.message} hint="3–20 letters, numbers or underscores.">
@@ -186,7 +201,7 @@ function DetailsStep({ onDone }: { onDone: (email: string, phoneLabel: string) =
 
       <p className="mt-8 text-center text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
+        <Link href={signInHref} className="font-medium text-accent underline-offset-4 hover:underline">
           Sign in
         </Link>
       </p>

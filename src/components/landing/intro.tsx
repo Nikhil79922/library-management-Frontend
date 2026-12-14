@@ -75,7 +75,7 @@ export function Intro() {
     <div ref={ref} className="intro dark fixed inset-0 z-[80] flex flex-col items-center justify-center bg-paper text-ink">
       <div aria-hidden="true" className="flex flex-col items-center gap-5">
         <Mark className="intro-mark size-12 sm:size-14" />
-        <p className="line-mask text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
+        <p className="line-mask font-heading text-[2.75rem] font-medium leading-none tracking-[-0.02em] sm:text-6xl">
           <span className="[animation-delay:500ms]">Folio</span>
         </p>
       </div>

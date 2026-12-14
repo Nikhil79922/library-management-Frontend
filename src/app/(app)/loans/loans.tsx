@@ -7,12 +7,12 @@ import { loansApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { BookLoan, BookResponse, LoanStatus } from "@/lib/api/types";
 import { queryKeys, useBooksById, useFinePolicy, useMyOpenLoans } from "@/lib/hooks";
-import { cn, dueLabel, formatDate, plural } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { EmptyState, PageHeader } from "@/components/ui/misc";
+import { PageHeader } from "@/components/ui/misc";
 import { FilterTabs, Listing } from "@/components/library/listing";
 import { LoanBadge, isOpenLoan } from "@/components/library/status";
-import { LoanCover, OpenLoan, dueTone } from "@/components/member/loans";
+import { LoanCover, OpenLoan, OpenLoanSkeleton, dayDate, dueTone, shortDate } from "@/components/member/loans";
 import { ListCard, cardRow, cardTabs } from "@/components/member/list-card";
 import { Section } from "@/components/member/section";
 
@@ -57,25 +57,16 @@ function OpenLoans() {
 
   if (open.isPending) {
     return (
-      <div className="grid gap-4 lg:grid-cols-2" role="status" aria-label="Loading your loans">
-        {[0, 1].map((i) => (
-          <div key={i} className="flex gap-5 rounded-lg border border-rule bg-surface p-5 shadow-card">
-            <div className="skeleton aspect-[2/3] w-24 shrink-0 rounded-sm" />
-            <div className="flex-1">
-              <div className="skeleton h-4 w-1/2 rounded" />
-              <div className="skeleton mt-2 h-3.5 w-1/3 rounded" />
-              <div className="skeleton mt-6 h-7 w-24 rounded" />
-              <div className="skeleton mt-8 h-1.5 w-full rounded-full" />
-            </div>
-          </div>
-        ))}
+      <div className="grid gap-5 lg:grid-cols-2" role="status" aria-label="Loading your loans">
+        <OpenLoanSkeleton />
+        <OpenLoanSkeleton />
       </div>
     );
   }
 
   if (open.isError) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-rule bg-surface px-4 py-4 shadow-card sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rule bg-surface px-4 py-4 shadow-card sm:px-5">
         <p className="text-sm text-muted">Your current loans couldn’t load. {errorMessage(open.error)}</p>
         <Button variant="secondary" size="sm" onClick={() => void open.refetch()}>
           Try again
@@ -84,25 +75,54 @@ function OpenLoans() {
     );
   }
 
-  if (loans.length === 0) {
-    return (
-      <EmptyState
-        className="bg-surface"
-        title="You have nothing on loan."
-        description="Find a book in the catalogue and borrow it from its page."
-        action={<ButtonLink href="/books">Browse the catalogue</ButtonLink>}
-      />
-    );
-  }
+  if (loans.length === 0) return <NothingOnLoan />;
 
+  const late = loans.filter((l) => l.overdue).length;
   return (
-    <Section id="open-loans-heading" title="On loan now">
-      <div className={cn("grid gap-4", loans.length > 1 && "lg:grid-cols-2")}>
+    <Section
+      id="open-loans-heading"
+      title="On loan now"
+      aside={
+        late > 0 ? (
+          <p className="text-sm font-medium text-danger">{late === 1 ? "1 book is late" : `${plural(late, "book")} are late`}</p>
+        ) : loans.length > 1 ? (
+          <p className="text-sm text-muted">{plural(loans.length, "book")}</p>
+        ) : undefined
+      }
+    >
+      <div className={cn("grid gap-5", loans.length > 1 && "lg:grid-cols-2")}>
         {loans.map((loan, i) => (
           <OpenLoan key={loan.id} loan={loan} book={books.get(loan.bookId)} large={loans.length === 1} index={i} />
         ))}
       </div>
     </Section>
+  );
+}
+
+/** Where a book would be: an empty place on the bay, a blank slip, and the way to the catalogue. */
+function NothingOnLoan() {
+  return (
+    <section aria-labelledby="open-loans-heading" className="@container rounded-2xl bg-sunk/70 ring-1 ring-rule ring-inset">
+      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-4 p-4 @md:grid-cols-[7rem_minmax(0,1fr)] @md:gap-6 @md:p-6 @3xl:p-8">
+        <div aria-hidden="true" className="grid aspect-2/3 w-full place-items-center rounded-[2px_4px_4px_2px] border border-dashed border-rule-strong bg-surface/40">
+          <span className="h-px w-1/2 bg-rule-strong" />
+        </div>
+        <div className="relative animate-rise overflow-hidden rounded-lg bg-surface shadow-pop [animation-duration:700ms]">
+          <span aria-hidden="true" className="absolute inset-x-5 top-2.5 h-[3px] border-y border-brass/80" />
+          <div className="flex flex-col gap-4 px-5 pb-5 pt-7 @2xl:flex-row @2xl:items-center @2xl:justify-between @2xl:gap-8">
+            <div className="min-w-0">
+              <h2 id="open-loans-heading" className="font-heading text-xl font-semibold tracking-[-0.01em] text-ink @md:text-[1.375rem]">
+                No books on loan
+              </h2>
+              <p className="mt-1 max-w-[48ch] text-sm leading-6 text-muted">Find one in the catalogue and borrow it from its page. It will show here with the date it’s due back.</p>
+            </div>
+            <ButtonLink href="/books" className="shrink-0 max-@md:w-full">
+              Browse the catalogue
+            </ButtonLink>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -119,7 +139,7 @@ function History() {
   if (tab === "ALL" && loans.data?.totalElements === 0) return null;
 
   return (
-    <Section id="history-heading" title="Every loan" className="mt-10 sm:mt-12">
+    <Section id="history-heading" title="Every loan" className="mt-12 sm:mt-14">
       <ListCard
         tabs={
           <FilterTabs
@@ -141,6 +161,14 @@ function History() {
           noun={["loan", "loans"]}
           onPageChange={setPage}
           empty={EMPTY[tab]}
+          header={
+            <div className={cn(COLUMNS, cardRow)}>
+              <span className="col-span-2">Book</span>
+              <span>Borrowed</span>
+              <span>Returned</span>
+              <span className="justify-self-end">Status</span>
+            </div>
+          }
           row={(loan) => <LoanRow loan={loan} book={books.get(loan.bookId)} />}
         />
       </ListCard>
@@ -148,40 +176,48 @@ function History() {
   );
 }
 
-function outcome(loan: BookLoan) {
-  if (isOpenLoan(loan)) return dueLabel(loan.dueDate);
-  if (loan.actualReturnDate) return `Returned ${formatDate(loan.actualReturnDate)}`;
-  return `Was due ${formatDate(loan.dueDate)}`;
+const COLUMNS =
+  "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[2.5rem_minmax(0,1fr)_6.5rem_7.5rem_8.5rem] md:gap-x-5 lg:grid-cols-[2.5rem_minmax(0,1fr)_8rem_9rem_9rem] lg:gap-x-6";
+
+/** When it came back, or for one still out, when it's due. `lower` for the middle of a sentence. */
+function Back({ loan, lower }: { loan: BookLoan; lower?: boolean }) {
+  if (isOpenLoan(loan)) return <span className={cn("font-medium", dueTone(loan))}>{lower ? "due" : "Due"} {shortDate(loan.dueDate)}</span>;
+  if (loan.actualReturnDate) return <span className="text-ink-soft">{lower ? "returned " : ""}{dayDate(loan.actualReturnDate)}</span>;
+  return <span className="text-muted">{lower ? "not returned" : "Not returned"}</span>;
 }
 
 /** Open loans are renewed from the top of the page, so history only records. */
 function LoanRow({ loan, book }: { loan: BookLoan; book: BookResponse | undefined }) {
-  const open = isOpenLoan(loan);
+  const renewed = loan.renewalCount > 0 ? `Renewed ${loan.renewalCount === 1 ? "once" : plural(loan.renewalCount, "time")}` : null;
   return (
-    <div
-      className={cn(
-        "grid grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 py-3 transition-colors hover:bg-sunk/40 md:grid-cols-[2.25rem_minmax(0,1fr)_12rem_9rem] md:gap-x-6",
-        cardRow,
-      )}
-    >
-      <div className="row-span-3 self-start md:row-span-1 md:self-center">
-        <LoanCover book={book} />
-      </div>
+    <div className={cn(COLUMNS, "py-3 transition-colors hover:bg-sunk/40", cardRow)}>
+      <Link href={`/books/${loan.bookId}`} tabIndex={-1} aria-hidden="true" className="group row-span-2 block self-start md:row-span-1 md:self-center">
+        <LoanCover book={book} className="shadow-sm" />
+      </Link>
+
       <div className="min-w-0">
-        <Link href={`/books/${loan.bookId}`} className="tap inline-block text-sm font-medium text-ink transition-colors wrap-break-word hover:text-accent">
+        <Link href={`/books/${loan.bookId}`} className="tap inline-block font-heading text-[0.9375rem] font-semibold leading-snug text-ink transition-colors wrap-break-word hover:text-accent">
           {book?.title ?? `Book ${loan.bookId}`}
         </Link>
-        <p className="text-[0.8125rem] text-muted">
-          Borrowed {formatDate(loan.checkoutDate)}
-          {loan.renewalCount > 0 && `, renewed ${loan.renewalCount === 1 ? "once" : plural(loan.renewalCount, "time")}`}
-        </p>
+        {book && <p className="truncate text-[0.8125rem] text-muted">{book.author}</p>}
       </div>
-      <div className="text-[0.8125rem] md:text-sm">
-        <p className={open ? dueTone(loan) : "text-muted"}>{outcome(loan)}</p>
-        {open && <p className="text-muted tnum">{formatDate(loan.dueDate)}</p>}
-      </div>
-      <div className="md:justify-self-end">
+
+      <div className="justify-self-end md:order-last">
         <LoanBadge loan={loan} />
+      </div>
+
+      {/* Phones: the dates as one line under the title. */}
+      <p className="col-span-2 col-start-2 text-[0.8125rem] text-muted tnum md:hidden">
+        Borrowed {dayDate(loan.checkoutDate)}, <Back loan={loan} lower />
+        {renewed && <span className="block">{renewed}</span>}
+      </p>
+
+      <div className="hidden text-sm text-ink-soft tnum md:block">
+        {dayDate(loan.checkoutDate)}
+        {renewed && <span className="block text-[0.8125rem] text-muted">{renewed}</span>}
+      </div>
+      <div className="hidden text-sm tnum md:block">
+        <Back loan={loan} />
       </div>
     </div>
   );

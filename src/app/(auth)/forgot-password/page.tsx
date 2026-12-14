@@ -37,7 +37,9 @@ export default function ForgotPasswordPage() {
   if (sentTo) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <MailCheck className="mb-5 size-9 text-accent" strokeWidth={1.5} aria-hidden="true" />
+        <span className="mb-6 flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent" aria-hidden="true">
+          <MailCheck className="size-6" strokeWidth={1.75} />
+        </span>
         <AuthHeading
           title="Check your inbox"
           description={
@@ -48,10 +50,13 @@ export default function ForgotPasswordPage() {
           }
         />
         <div className="flex flex-col gap-3">
-          <Button variant="secondary" onClick={() => setSentTo(null)}>
+          <Button variant="secondary" size="lg" onClick={() => setSentTo(null)}>
             Use a different email
           </Button>
-          <Link href="/login" className="text-center text-sm font-medium text-accent underline-offset-4 hover:underline">
+          <Link
+            href="/login"
+            className="inline-flex items-center justify-center self-center text-sm font-medium text-accent underline-offset-4 hover:underline pointer-coarse:min-h-11"
+          >
             Back to sign in
           </Link>
         </div>
@@ -61,7 +66,10 @@ export default function ForgotPasswordPage() {
 
   return (
     <>
-      <AuthHeading title="Reset your password" description="Enter your account email and we'll send you a reset link." />
+      <AuthHeading
+        title="Reset your password"
+        description="Enter the email on your account and we'll send you a link to set a new password."
+      />
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <FormError message={error} />
         <Field label="Email" error={formState.errors.email?.message}>

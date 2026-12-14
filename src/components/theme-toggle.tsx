@@ -23,7 +23,7 @@ const serverSnapshot = () => null;
 function apply(dark: boolean) {
   document.documentElement.classList.toggle("dark", dark);
   // The phone's own status bar follows the page.
-  for (const meta of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) meta.content = dark ? "#0c0e12" : "#f6f7f9";
+  for (const meta of document.querySelectorAll<HTMLMetaElement>("meta[name=theme-color]")) meta.content = dark ? "#0e1512" : "#f3f5f2";
   try {
     localStorage.setItem("Folio-theme", dark ? "dark" : "light");
   } catch {

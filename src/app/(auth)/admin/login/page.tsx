@@ -43,11 +43,13 @@ export default function AdminLoginPage() {
   return (
     <>
       <RedirectIfSignedIn />
-      <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent-soft px-3 py-1 text-xs font-medium text-accent">
-        <ShieldCheck className="size-3.5" aria-hidden="true" />
-        Administrators only
-      </div>
-      <AuthHeading title="The desk" description="Sign in with an administrator account to run the library." />
+      <span className="mb-5 flex size-11 items-center justify-center rounded-lg bg-accent-soft text-accent" aria-hidden="true">
+        <ShieldCheck className="size-5" strokeWidth={1.75} />
+      </span>
+      <AuthHeading
+        title="Staff sign-in"
+        description="Sign in with your administrator account to run the library."
+      />
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <FormError message={error} />
         <Field label="Username or email" error={formState.errors.usernameOrEmail?.message}>
@@ -60,7 +62,7 @@ export default function AdminLoginPage() {
           Sign in as administrator
         </Button>
       </form>
-      <p className="mt-8 text-center text-sm text-muted">
+      <p className="mt-7 border-t border-rule pt-5 text-center text-sm text-muted">
         Not staff?{" "}
         <Link href="/login" className="font-medium text-accent underline-offset-4 hover:underline">
           Member sign-in

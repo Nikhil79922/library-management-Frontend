@@ -12,46 +12,49 @@ import { FormError } from "@/components/ui/field";
 import { OtpInput } from "@/components/ui/otp-input";
 import { useCooldown } from "./auth-bits";
 
+/** A verification step's own title: the page's main line while registering, so it's set in the heading face. */
+const stepTitle = "font-heading text-[1.5rem] font-semibold leading-tight tracking-[-0.01em] text-ink";
+
 /**
- * Steps really are a sequence here, so they are numbered. When a step changes the form around it
- * changes height and the centred column shifts; `layout="position"` lets the indicator glide to its
- * new place (a transform) instead of jumping.
+ * Steps really are a sequence here, so they are numbered: one bar per step that fills as the visitor
+ * reaches it, with the step's name under it (short enough to fit three across a 320px phone). When a
+ * step changes, the form around it changes height and the centred column shifts; `layout="position"`
+ * lets the indicator glide to its new place (a transform) instead of jumping.
  */
 export function StepIndicator({ steps, current }: { steps: string[]; current: number }) {
   return (
     <motion.ol
       layout="position"
       transition={{ layout: { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] } }}
-      className="mb-8 flex items-center gap-2"
+      className="mb-8 grid gap-2.5"
+      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
       aria-label="Registration progress"
     >
       {steps.map((label, i) => {
         const done = i < current;
         const active = i === current;
         return (
-          <li key={label} className="flex flex-1 items-center gap-2" aria-current={active ? "step" : undefined}>
-            <span
-              className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tnum transition-colors duration-300",
-                done && "border-accent bg-accent text-on-accent",
-                active && "border-accent text-accent",
-                !done && !active && "border-rule-strong text-muted",
-              )}
-            >
-              {done ? <Check className="size-3.5 animate-check-in" strokeWidth={3} /> : i + 1}
+          <li key={label} className="min-w-0" aria-current={active ? "step" : undefined}>
+            {/* The bar fills from the left as the step is reached (scale, not width, so no layout work). */}
+            <span className="relative block h-1 overflow-hidden rounded-full bg-rule">
+              <span
+                className={cn(
+                  "absolute inset-0 origin-left rounded-full bg-accent transition-[scale] duration-500 ease-settle",
+                  done || active ? "scale-x-100" : "scale-x-0",
+                )}
+              />
             </span>
-            <span className={cn("hidden text-xs sm:inline", active ? "font-medium text-ink" : "text-muted")}>{label}</span>
-            {i < steps.length - 1 && (
-              // The connector fills from the left as a step completes (scale, not width, so no layout work).
-              <span className="relative h-px flex-1 overflow-hidden bg-rule">
-                <span
-                  className={cn(
-                    "absolute inset-0 origin-left bg-accent transition-[scale] duration-500 ease-settle",
-                    done ? "scale-x-100" : "scale-x-0",
-                  )}
-                />
+            <span className="mt-2 flex min-w-0 items-center gap-1.5 text-xs leading-4">
+              {done ? (
+                <Check className="size-3.5 shrink-0 animate-check-in text-accent" strokeWidth={2.75} aria-hidden="true" />
+              ) : (
+                <span className={cn("tnum shrink-0 font-semibold", active ? "text-accent" : "text-muted")}>{i + 1}</span>
+              )}
+              <span className={cn("truncate", active ? "font-medium text-ink" : "text-muted")}>
+                {label}
+                {done && <span className="sr-only"> (done)</span>}
               </span>
-            )}
+            </span>
           </li>
         );
       })}
@@ -149,9 +152,9 @@ export function EmailVerifyStep({
       }}
     >
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-ink">Check your email</h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted">
-          We sent a 6-digit code to <span className="font-medium text-ink">{maskEmail(email)}</span>. It expires after 5
+        <h2 className={stepTitle}>Check your email</h2>
+        <p className="mt-2 text-[0.9375rem] leading-6 text-muted">
+          We sent a 6&#8209;digit code to <span className="font-medium text-ink">{maskEmail(email)}</span>. It expires after 5
           minutes, and you have 3 tries.
         </p>
       </div>
@@ -240,11 +243,11 @@ export function PhoneVerifyStep({
       }}
     >
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-ink">Confirm your phone</h2>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted">
+        <h2 className={stepTitle}>Confirm your phone</h2>
+        <p className="mt-2 text-[0.9375rem] leading-6 text-muted">
           {sending && !sent
             ? "Sending a code…"
-            : <>Enter the 6-digit code we sent{phoneLabel ? <> to <span className="font-medium text-ink">{phoneLabel}</span></> : " to your phone"}. It expires after 5 minutes.</>}
+            : <>Enter the 6&#8209;digit code we sent{phoneLabel ? <> to <span className="font-medium text-ink">{phoneLabel}</span></> : " to your phone"}. It expires after 5 minutes.</>}
         </p>
       </div>
       <FormError message={error} />

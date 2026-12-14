@@ -102,7 +102,7 @@ export function Curtain() {
       >
         <span data-mark="" className="flex items-center gap-3">
           <Mark className="size-9" />
-          <span className="text-2xl font-semibold leading-none tracking-tight">Folio</span>
+          <span className="font-heading text-2xl font-semibold leading-none tracking-[-0.01em]">Folio</span>
         </span>
       </div>
       <Suspense fallback={null}>

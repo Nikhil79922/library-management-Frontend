@@ -3,21 +3,24 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import { ArchiveRestore, ArchiveX, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { genresApi } from "@/lib/api/endpoints";
+import { booksApi, genresApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
-import type { GenreResponse } from "@/lib/api/types";
+import type { BookResponse, BookSearchParams, GenreResponse, PageResponse } from "@/lib/api/types";
 import { buildGenreTree, flattenTree, queryKeys, useDebounced, useGenres, type GenreNode } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
+import { hashString } from "@/lib/cover";
 import { cn, plural } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SearchInput, Table, TwoLine, type Column } from "@/components/ui/data-table";
 import { Badge, EmptyState, PageHeader, Panel } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/spinner";
+import { BookSpine } from "@/components/book/book-spine";
+import { BookCover } from "@/components/book/book-cover";
 import dynamic from "next/dynamic";
 import type { GenreDialogState } from "./genre-dialog";
 
@@ -71,7 +74,7 @@ export function Genres() {
     <SearchInput
       id="genre-search"
       label="Search genres"
-      placeholder="Search by name or code"
+      placeholder={canManage ? "Search by name or code" : "Search genres"}
       value={term}
       onChange={(e) => setTerm(e.target.value)}
       className="w-full"
@@ -108,13 +111,15 @@ export function Genres() {
     <>
       <PageHeader
         title="Genres"
-        description={canManage ? "Arrange how the catalogue is grouped. Display order controls the sequence members see." : "Browse the catalogue by subject."}
+        description={canManage ? "Arrange how the catalogue is grouped. Display order controls the sequence members see." : "Walk the shelves by subject. Pick a book off one, or open a genre in the catalogue."}
         actions={
           canManage ? (
             <Button onClick={() => setDialog({ mode: "create" })}>
               <FolderPlus className="size-4" /> New genre
             </Button>
-          ) : undefined
+          ) : (
+            <div className="w-full sm:w-72">{searchBox}</div>
+          )
         }
       />
 
@@ -147,8 +152,13 @@ export function Genres() {
         </Panel>
       ) : (
         <>
-          <div className="mb-6 sm:w-80">{searchBox}</div>
-          {debounced ? <MemberSearchResults query={search} term={debounced} /> : (loadingOrEmpty ?? <GenreDirectory tree={tree} />)}
+          {debounced ? (
+            <MemberSearchResults query={search} term={debounced} nameOf={nameOf} />
+          ) : genres.isPending ? (
+            <GenreDirectorySkeleton />
+          ) : (
+            (loadingOrEmpty ?? <GenreDirectory tree={tree} />)
+          )}
         </>
       )}
 
@@ -343,69 +353,196 @@ function GenreActions({ genre, onEdit, onAddChild, onConfirm }: Handlers & { gen
   );
 }
 
-/* ---------------- Members: a directory of subjects ---------------- */
+/* ---------------- Members: a bookcase for each subject ---------------- */
+
+type ShelfQuery = UseQueryResult<PageResponse<BookResponse>>;
+
+/** The query the catalogue runs for a genre, so opening one from here shows its books from the cache. */
+const shelfParams = (genreId: number): BookSearchParams => ({ genreId, active: true, page: 0, size: 20, sort: "title,asc" });
+
+/** Spines per section before "more": a shelf, not a list. Phones hold fewer (see ShelfGroup). */
+const SPINES = 11;
+
+/** A spine's height and thickness, fixed for each book so a shelf looks the same on every visit. */
+function spineSize(seed: string) {
+  const h = hashString(seed);
+  const height = 154 + (h % 6) * 8;
+  const width = 28 + ((h >>> 5) % 5) * 4;
+  // `--shelf` scales the whole shelf down on phones.
+  return { height: `calc(${height}px * var(--shelf))`, width: `calc(${width}px * var(--shelf))` };
+}
 
 function GenreDirectory({ tree }: { tree: GenreNode[] }) {
+  const all = useMemo(() => flattenTree(tree), [tree]);
+  const shelves = useQueries({
+    queries: all.map((g) => {
+      const params = shelfParams(g.id);
+      return { queryKey: queryKeys.bookSearch(params), queryFn: ({ signal }: { signal: AbortSignal }) => booksApi.search(params, signal) };
+    }),
+  });
+  const shelfOf = new Map(all.map((g, i) => [g.id, shelves[i]]));
+
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Genre tree">
-      {tree.map((node, i) => {
-        const subs = flattenTree(node.children);
-        return (
-          <li key={node.id} className="animate-rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-            <Panel className="flex h-full flex-col p-4 sm:p-5">
-              <h2 className="text-base font-semibold text-ink wrap-break-word">
-                <Link href={`/books?genreId=${node.id}`} className="tap transition-colors hover:text-accent">
-                  {node.name}
-                </Link>
-              </h2>
-              {node.description && <p className="mt-1 text-sm leading-6 text-muted line-clamp-2">{node.description}</p>}
-              {subs.length > 0 && (
-                <ul className="mt-4 flex flex-wrap gap-1.5 border-t border-rule pt-4" aria-label={`Sub-genres of ${node.name}`}>
-                  {subs.map((c) => (
-                    <li key={c.id}>
-                      <Link
-                        href={`/books?genreId=${c.id}`}
-                        className="relative inline-flex min-h-7 items-center rounded-full border border-rule-strong px-2.5 text-[0.8125rem] text-ink-soft transition-colors hover:border-accent hover:text-accent pointer-coarse:min-h-10 pointer-coarse:px-3.5 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5"
-                      >
-                        {c.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-auto pt-4">
-                <Link href={`/books?genreId=${node.id}`} className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-accent hover:underline pointer-coarse:min-h-11">
-                  Browse books <ChevronRight className="size-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            </Panel>
-          </li>
-        );
-      })}
+    // A wrapping row rather than a grid: bookcases sit two or three abreast, a big genre takes the full width,
+    // and a case left alone on the last row widens to fill it.
+    <ul className="flex flex-wrap gap-5 [--shelf:0.82] sm:[--shelf:0.9] lg:gap-6 lg:[--shelf:1]" aria-label="Genres">
+      {tree.map((node, i) => (
+        <Bookcase key={node.id} node={node} shelfOf={shelfOf} index={i} />
+      ))}
     </ul>
   );
 }
 
-function MemberSearchResults({ query, term }: { query: UseQueryResult<GenreResponse[]>; term: string }) {
-  if (query.isPending) return <Skeleton className="h-40 rounded-lg" />;
-  if (query.isError) return <p className="text-sm text-danger">{errorMessage(query.error)}</p>;
-  if (!query.data?.length) return <EmptyState title={`No genres match "${term}"`} description="Try part of the name or code." />;
+function GenreDirectorySkeleton() {
   return (
-    <Panel className="overflow-hidden">
-      <ul className="divide-y divide-rule">
-        {query.data.map((g) => (
+    <div className="flex flex-wrap gap-5 lg:gap-6" role="status" aria-label="Loading genres">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className={cn("rounded-2xl border border-rule bg-surface p-5 shadow-card sm:p-6", i === 0 ? "flex-[1_1_100%]" : "flex-[1_1_20rem]")}>
+          <Skeleton className="h-7 w-2/5 rounded-md" />
+          <Skeleton className="mt-3 h-4 w-3/5 rounded" />
+          <Skeleton className="mt-6 h-52 w-full rounded-xl" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * One subject as a small bookcase: its name, what it holds, and a shelf of its books. The first book of
+ * each section faces out, cover forward, the way a library shows off a shelf; the rest stand spine out.
+ */
+function Bookcase({ node, shelfOf, index }: { node: GenreNode; shelfOf: Map<number, ShelfQuery>; index: number }) {
+  const groups = [node, ...flattenTree(node.children)];
+  const counts = groups.map((g) => shelfOf.get(g.id)?.data?.totalElements);
+  const total = counts.every((c) => c !== undefined) ? counts.reduce<number>((a, c) => a + (c ?? 0), 0) : undefined;
+  // A genre whose books all sit in its sections has nothing of its own to stand on the shelf.
+  const shown = groups.filter((g, i) => counts[i] !== 0 || (g === node && total === 0));
+  const wide = (total ?? 0) > 8;
+
+  return (
+    <li
+      className={cn("flex min-w-0 animate-rise flex-col rounded-2xl border border-rule bg-surface shadow-card", wide ? "flex-[1_1_100%]" : "flex-[1_1_20rem]")}
+      style={{ animationDelay: `${Math.min(index, 6) * 70}ms` }}
+    >
+      <section aria-labelledby={`case-${node.id}`} className="flex flex-1 flex-col">
+        <header className="flex items-start justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+          <div className="min-w-0">
+            <h2 id={`case-${node.id}`} className="font-heading text-2xl font-semibold leading-tight tracking-[-0.015em] text-ink wrap-break-word">
+              <Link href={`/books?genreId=${node.id}`} className="tap transition-colors hover:text-accent">
+                {node.name}
+              </Link>
+            </h2>
+            {node.description && <p className="mt-1.5 text-sm leading-6 text-muted">{node.description}</p>}
+          </div>
+          <p className="shrink-0 pt-1.5 text-sm text-muted tnum">{total === undefined ? "\u00a0" : total === 0 ? "Empty" : plural(total, "book")}</p>
+        </header>
+
+        {/* The back of the bookcase: a recess the books stand in, lit from the front. */}
+        <div className="m-2 mt-5 flex flex-1 flex-col justify-end overflow-x-auto rounded-xl bg-sunk px-3 pb-3 pt-6 shadow-[inset_0_12px_18px_-14px_rgba(21,32,27,0.35)] scroll-strip sm:m-3 sm:mt-5 sm:px-4 dark:shadow-[inset_0_12px_18px_-14px_rgba(0,0,0,0.9)]">
+          <div className="flex min-w-full flex-wrap gap-y-5">
+            {shown.map((g) => (
+              <ShelfGroup key={g.id} genre={g} query={shelfOf.get(g.id)} />
+            ))}
+          </div>
+        </div>
+      </section>
+    </li>
+  );
+}
+
+const ledge =
+  "h-2.5 bg-[color-mix(in_oklab,var(--ink)_16%,var(--surface))] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_12px_16px_-10px_rgba(21,32,27,0.5)] dark:bg-[color-mix(in_oklab,var(--ink)_20%,var(--surface))] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_16px_-10px_rgba(0,0,0,0.9)]";
+
+/** One section's stretch of the shelf: a cover facing out, its spines, the ledge, and its label. */
+function ShelfGroup({ genre, query }: { genre: GenreNode; query: ShelfQuery | undefined }) {
+  const books = query?.data?.content ?? [];
+  const total = query?.data?.totalElements ?? 0;
+  const href = `/books?genreId=${genre.id}`;
+  const [face, ...spines] = books.slice(0, SPINES + 1);
+  const more = total - Math.min(books.length, SPINES + 1);
+
+  return (
+    // Grows to the end of its row, so the ledge runs the width of the bookcase.
+    <div className="flex min-w-0 flex-[1_0_auto] flex-col">
+      <div className={cn("flex items-end gap-[3px] pl-1 pr-5", query?.data && !face ? "h-20" : "h-[calc(184px*var(--shelf))]")}>
+        {query?.isPending ? (
+          <div className="flex items-end gap-[3px]" role="status" aria-label={`Loading ${genre.name}`}>
+            <div className="skeleton aspect-[2/3] w-[calc(112px*var(--shelf))] rounded-[2px_4px_4px_2px]" />
+            {[164, 180, 156, 172].map((h, i) => (
+              <div key={i} className="skeleton w-[calc(34px*var(--shelf))] rounded-[2px]" style={{ height: `calc(${h}px * var(--shelf))` }} />
+            ))}
+          </div>
+        ) : query?.isError ? (
+          <p className="mb-4 max-w-60 text-sm text-danger">{errorMessage(query.error)}</p>
+        ) : !face ? (
+          <p className="mb-4 font-heading text-[0.9375rem] italic text-muted">No books on this shelf yet.</p>
+        ) : (
+          <ul className="flex items-end gap-[3px] max-sm:[&>li:nth-child(n+8)]:hidden" aria-label={`Books in ${genre.name}`}>
+            <li className="mr-1.5">
+              <Link href={`/books/${face.id}`} className="group block w-[calc(112px*var(--shelf))] rounded-[4px] focus-visible:outline-offset-2">
+                <BookCover title={face.title} author={face.author} genre={face.genreName} seed={`${face.title}|${face.isbn}`} coverImageUrl={face.coverImageUrl} interactive />
+              </Link>
+            </li>
+            {spines.map((b) => {
+              const seed = `${b.title}|${b.isbn}`;
+              return (
+                <li key={b.id}>
+                  <Link href={`/books/${b.id}`} aria-label={`${b.title} by ${b.author}`} title={b.title} className="group block rounded-[2px] focus-visible:outline-offset-2">
+                    <BookSpine
+                      title={b.title}
+                      author={b.author}
+                      seed={seed}
+                      {...spineSize(seed)}
+                      className="transition-[translate] duration-300 ease-settle group-hover:-translate-y-0.5 group-focus-visible:-translate-y-0.5"
+                    />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+      <div aria-hidden="true" className={ledge} />
+      <div className="flex items-baseline justify-between gap-3 pr-5 pt-2.5">
+        <Link
+          href={href}
+          className="group/label inline-flex items-baseline gap-1.5 whitespace-nowrap text-sm font-medium text-ink-soft transition-colors hover:text-accent pointer-coarse:min-h-11 pointer-coarse:items-center"
+        >
+          <span className="underline-offset-4 group-hover/label:underline">{genre.name}</span>
+          {query?.data && <span className="text-[0.8125rem] font-normal text-muted tnum">{total}</span>}
+        </Link>
+        {more > 0 && (
+          <Link href={href} className="whitespace-nowrap text-[0.8125rem] font-medium text-accent hover:underline pointer-coarse:min-h-11 pointer-coarse:inline-flex pointer-coarse:items-center">
+            {more} more
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function MemberSearchResults({ query, term, nameOf }: { query: UseQueryResult<GenreResponse[]>; term: string; nameOf: Map<number, string> }) {
+  if (query.isPending) return <Skeleton className="h-40 rounded-xl" />;
+  if (query.isError) return <p className="text-sm text-danger">{errorMessage(query.error)}</p>;
+  if (!query.data?.length) return <EmptyState title={`No genres match \u201c${term}\u201d`} description="Try part of the name, such as “fic” for Fiction." />;
+  return (
+    <ul className="divide-y divide-rule overflow-hidden rounded-xl border border-rule bg-surface shadow-card" aria-label={`Genres matching ${term}`}>
+      {query.data.map((g) => {
+        const parent = g.parentGenreId != null ? nameOf.get(g.parentGenreId) : undefined;
+        return (
           <li key={g.id}>
-            <Link href={`/books?genreId=${g.id}`} className="group flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-sunk/50 sm:px-5">
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-ink wrap-break-word group-hover:text-accent">{g.name}</span>
-                {g.description && <span className="block truncate text-[0.8125rem] text-muted">{g.description}</span>}
+            <Link href={`/books?genreId=${g.id}`} className="group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-sunk/50 focus-visible:-outline-offset-2 sm:px-6">
+              <span className="min-w-0 flex-1">
+                <span className="block font-heading text-lg font-semibold leading-snug text-ink wrap-break-word transition-colors group-hover:text-accent">{g.name}</span>
+                {parent && <span className="mt-0.5 block text-[0.8125rem] text-ink-soft">In {parent}</span>}
+                {g.description && <span className="mt-0.5 block text-sm text-muted line-clamp-1">{g.description}</span>}
               </span>
-              <span className="shrink-0 font-mono text-xs text-muted">{g.code}</span>
+              <ChevronRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
             </Link>
           </li>
-        ))}
-      </ul>
-    </Panel>
+        );
+      })}
+    </ul>
   );
 }
 

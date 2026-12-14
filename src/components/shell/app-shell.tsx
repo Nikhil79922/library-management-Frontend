@@ -8,14 +8,18 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MotionConfig } from "motion/react";
 import {
   BadgeIndianRupee,
+  BookMarked,
   BookOpen,
   CalendarClock,
   ClipboardList,
+  House,
+  IdCard,
   LayoutDashboard,
   Layers,
   LogOut,
   Menu,
   ReceiptText,
+  Search,
   Tags,
   UserRound,
   Users,
@@ -34,7 +38,7 @@ interface NavItem {
 }
 
 const MEMBER_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Overview" },
+  { href: "/dashboard", label: "Home" },
   { href: "/books", label: "Catalogue" },
   { href: "/genres", label: "Genres" },
   { href: "/loans", label: "Loans" },
@@ -45,6 +49,15 @@ const MEMBER_NAV: NavItem[] = [
 interface StaffItem extends NavItem {
   icon: LucideIcon;
 }
+
+/** Phones: the members' tab bar. Genres open from the catalogue, so its tab stays lit there too. */
+const MEMBER_TABS: Array<StaffItem & { also?: string[] }> = [
+  { href: "/dashboard", label: "Home", icon: House },
+  { href: "/books", label: "Catalogue", icon: BookOpen, also: ["/genres"] },
+  { href: "/loans", label: "Loans", icon: BookMarked },
+  { href: "/fines", label: "Fines", icon: ReceiptText },
+  { href: "/membership", label: "Membership", icon: IdCard },
+];
 
 /** The staff side's sidebar, in groups. */
 const STAFF_NAV: Array<{ group: string | null; items: StaffItem[] }> = [
@@ -73,6 +86,9 @@ const STAFF_NAV: Array<{ group: string | null; items: StaffItem[] }> = [
   },
   { group: "Finance", items: [{ href: "/desk/payments", label: "Payments", icon: BadgeIndianRupee }] },
 ];
+
+/** Read by the boot script in layout.tsx. */
+const CONSOLE_HINT = "Folio-console";
 
 const isActive = (pathname: string | null, href: string) => !!pathname && (pathname === href || pathname.startsWith(`${href}/`));
 
@@ -148,9 +164,9 @@ function useHeaderClicksDuringTransitions() {
     const onClick = (e: MouseEvent) => {
       if (!e.isTrusted || e.button !== 0 || document.body.hasAttribute("data-scroll-locked")) return;
       if (!CSS.supports("selector(:active-view-transition)") || !document.documentElement.matches(":active-view-transition")) return;
-      const header = document.querySelector("header.sticky");
-      if (!header || header.contains(e.target as Node)) return;
-      const link = [...header.querySelectorAll("a")].find((a) => {
+      const bars = [...document.querySelectorAll<HTMLElement>("header.sticky, nav[data-tabbar]")];
+      if (bars.length === 0 || bars.some((bar) => bar.contains(e.target as Node))) return;
+      const link = bars.flatMap((bar) => [...bar.querySelectorAll("a")]).find((a) => {
         const r = a.getBoundingClientRect();
         return r.width > 0 && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
       });
@@ -219,65 +235,6 @@ function UserMenu() {
   );
 }
 
-/** Small screens: the whole page becomes the menu. */
-function FullMenu({ items, className }: { items: NavItem[]; className?: string }) {
-  const [open, setOpen] = useState(false);
-  const { user } = useSession();
-  const { signOut } = useSignOut();
-  const close = () => setOpen(false);
-
-  return (
-    <Dialog.Root open={open} onOpenChange={setOpen}>
-      <Dialog.Trigger
-        aria-label="Open menu"
-        className={cn("inline-flex size-10 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-sunk hover:text-ink pointer-coarse:size-11", className)}
-      >
-        <Menu className="size-5" aria-hidden="true" />
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Content
-          data-lenis-prevent
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-paper focus:outline-none data-[state=open]:animate-menu-page-in data-[state=closed]:pointer-events-none data-[state=closed]:animate-menu-page-out"
-          // Stays above the page that changes behind it as it lifts away.
-          style={{ viewTransitionName: "menu", viewTransitionClass: "above" } as React.CSSProperties}
-        >
-          <Dialog.Title className="sr-only">Menu</Dialog.Title>
-          <Dialog.Description className="sr-only">Main navigation</Dialog.Description>
-          <div className="flex h-(--header) shrink-0 items-center justify-between px-4 sm:px-8">
-            <span onClick={close}>
-              <Logo href="/dashboard" />
-            </span>
-            <Dialog.Close aria-label="Close menu" className="inline-flex size-11 items-center justify-center rounded-md text-ink transition-colors hover:bg-sunk">
-              <X className="size-4 animate-check-in [animation-delay:200ms] [animation-fill-mode:both]" />
-            </Dialog.Close>
-          </div>
-          <nav aria-label="Menu" className="flex flex-1 flex-col px-4 py-4 short:py-2 sm:px-8">
-            <ul className="short:grid short:grid-cols-2 short:gap-x-8">
-              {items.map((item, i) => (
-                <li key={item.href} className="border-b border-rule">
-                  <Link href={item.href} onClick={close} className="block py-3 text-[clamp(1.375rem,min(7vw,4dvh),1.75rem)] font-semibold leading-tight tracking-tight text-ink transition-colors hover:text-accent short:text-xl">
-                    <span className="line-mask" style={{ "--i": i * 0.5 + 1.5 } as React.CSSProperties}>
-                      <span>{item.label}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-6 text-sm text-muted sm:px-8">
-            <Link href="/account" onClick={close} className="inline-flex min-h-11 items-center hover:text-ink">
-              {user?.fullName}
-            </Link>
-            <button type="button" onClick={() => void signOut()} className="inline-flex min-h-11 items-center hover:text-ink">
-              Sign out
-            </button>
-          </div>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
 /** Client-side guard: the access token lives in memory, so protection happens after the refresh-cookie exchange. */
 function useRequireSession() {
   const { status } = useSession();
@@ -299,11 +256,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const status = useRequireSession();
   const { canManage } = useSession();
 
-  // The staff side's CSS drops entrance animations (see .calm in globals.css).
-  useEffect(() => {
+  // The staff console's palette and type, without entrance animations (see .calm in globals.css). Set before
+  // paint, and remembered so the boot script in layout.tsx can apply it on the next load straight away.
+  useLayoutEffect(() => {
+    if (status !== "authenticated") return;
     document.documentElement.classList.toggle("calm", canManage);
+    try {
+      if (canManage) localStorage.setItem(CONSOLE_HINT, "1");
+      else localStorage.removeItem(CONSOLE_HINT);
+    } catch {
+      /* storage blocked */
+    }
     return () => document.documentElement.classList.remove("calm");
-  }, [canManage]);
+  }, [canManage, status]);
 
   if (status !== "authenticated") {
     return (
@@ -341,18 +306,110 @@ function MemberShell({ children }: { children: React.ReactNode }) {
             <Logo href="/dashboard" />
             <TopNav items={MEMBER_NAV} className="lg:flex" />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Suspense fallback={null}>
+              <HeaderSearch />
+            </Suspense>
             <ThemeToggle />
             <UserMenu />
-            <FullMenu items={MEMBER_NAV} className="lg:hidden" />
           </div>
         </div>
       </header>
 
-      <main id="main" className="mx-auto min-w-0 max-w-[80rem] px-4 pb-24 pt-8 sm:px-6 sm:pt-10 short:pt-5 lg:px-8">
+      <main id="main" className="mx-auto min-w-0 max-w-[80rem] px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-7 sm:px-6 sm:pt-10 short:pt-5 lg:px-8 lg:pb-24">
         {children}
       </main>
+
+      <TabBar />
     </div>
+  );
+}
+
+/**
+ * Search the catalogue from anywhere. Wide screens get the field; narrower ones a button to the catalogue,
+ * where the search field waits. Not shown on the catalogue itself, which has its own.
+ */
+function HeaderSearch() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [value, setValue] = useState("");
+  if (pathname === "/books") return null;
+  return (
+    <>
+      <form
+        role="search"
+        className="relative hidden md:block"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const q = value.trim();
+          router.push(q ? `/books?q=${encodeURIComponent(q)}` : "/books");
+          setValue("");
+        }}
+      >
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+        <input
+          type="search"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          aria-label="Search the catalogue"
+          placeholder="Search titles or authors"
+          className="h-9 w-52 rounded-full border border-rule bg-paper pl-9 pr-4 text-sm text-ink outline-none transition-[width,border-color,background-color] duration-200 ease-settle placeholder:text-muted hover:border-rule-strong focus:w-72 focus:border-accent focus:bg-surface xl:w-60 xl:focus:w-80"
+        />
+      </form>
+      <Link
+        href="/books"
+        aria-label="Search the catalogue"
+        className="inline-flex size-9 items-center justify-center rounded-md text-ink-soft transition-colors hover:bg-sunk hover:text-ink md:hidden pointer-coarse:size-11"
+      >
+        <Search className="size-[1.125rem]" aria-hidden="true" />
+      </Link>
+    </>
+  );
+}
+
+/** Phones and tablets: the main places sit under the thumb. Named so it stays put while pages change. */
+function TabBar() {
+  return (
+    <nav
+      aria-label="Main"
+      data-tabbar=""
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md pointer-coarse:bg-surface pointer-coarse:backdrop-blur-none lg:hidden"
+      style={{ viewTransitionName: "site-tabs" }}
+    >
+      <Suspense fallback={<TabLinks pathname={null} />}>
+        <ActiveTabs />
+      </Suspense>
+    </nav>
+  );
+}
+
+function ActiveTabs() {
+  return <TabLinks pathname={usePathname()} />;
+}
+
+function TabLinks({ pathname }: { pathname: string | null }) {
+  return (
+    <ul className="mx-auto grid h-16 max-w-xl grid-cols-5 short:h-13">
+      {MEMBER_TABS.map(({ href, label, icon: Icon, also }) => {
+        const active = isActive(pathname, href) || (also ?? []).some((h) => isActive(pathname, h));
+        return (
+          <li key={href} className="flex">
+            <Link
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex flex-1 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium transition-colors duration-150",
+                active ? "text-accent" : "text-muted hover:text-ink",
+              )}
+            >
+              <span aria-hidden="true" className={cn("absolute inset-x-4 top-0 h-0.5 rounded-b-full bg-accent transition-opacity duration-200", active ? "opacity-100" : "opacity-0")} />
+              <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden="true" />
+              {label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

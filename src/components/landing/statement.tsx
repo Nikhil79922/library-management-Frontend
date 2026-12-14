@@ -20,7 +20,7 @@ export function Statement() {
       const ctx = gsap.context(() => {
         gsap.fromTo(
           el.querySelectorAll("span"),
-          { opacity: 0.16 },
+          { opacity: 0.18 },
           { opacity: 1, stagger: 0.1, ease: "none", scrollTrigger: { trigger: el, start: "top 78%", end: "bottom 48%", scrub: true } },
         );
       });
@@ -33,10 +33,17 @@ export function Statement() {
   }, []);
 
   return (
-    <p ref={ref} className="max-w-[32ch] text-[1.75rem] font-semibold leading-[1.25] tracking-[-0.025em] text-ink sm:text-4xl sm:leading-[1.2] lg:text-[2.75rem]">
-      {TEXT.split(" ").map((word, i) => (
-        <span key={i}>{word} </span>
-      ))}
-    </p>
+    <div className="mx-auto max-w-[56rem]">
+      {/* A single line of foil, the way a bookplate starts. */}
+      <span aria-hidden="true" className="mb-10 block h-px w-14 bg-brass sm:mb-12" />
+      <p
+        ref={ref}
+        className="font-heading text-[1.875rem] font-normal leading-[1.3] tracking-[-0.015em] text-ink text-pretty sm:text-[2.5rem] sm:leading-[1.25] lg:text-[3.125rem] lg:leading-[1.2]"
+      >
+        {TEXT.split(" ").map((word, i) => (
+          <span key={i}>{word} </span>
+        ))}
+      </p>
+    </div>
   );
 }
