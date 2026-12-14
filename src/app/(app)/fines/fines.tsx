@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, CircleCheck } from "lucide-react";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { finesApi } from "@/lib/api/endpoints";
 import { payingOnline } from "@/lib/amounts";
@@ -19,6 +19,7 @@ import { FilterTabs, Listing } from "@/components/library/listing";
 import { FineHistory, hasHistory } from "@/components/library/fine-history";
 import { FINE_TYPE, FineBadge } from "@/components/library/status";
 import { GatewayDialog, PendingNotice, useLeaveForPayment } from "@/components/member/payment";
+import { ListCard, cardRow, cardTabs } from "@/components/member/list-card";
 import { Section } from "@/components/member/section";
 
 type Tab = "ALL" | FineStatus;
@@ -124,31 +125,43 @@ export function Fines() {
   return (
     <>
       <PageHeader title="Fines" description={`A late book costs ${formatMoney(policy.finePerDay)} for each day, up to ${formatMoney(policy.maxOverdueFine)}. The desk sets the charge for a damaged or lost one.`} />
-      <PendingNotice kind="fine" className="mb-12" />
+      <PendingNotice kind="fine" className="mb-6" />
 
-      <section aria-label="What you owe" className="pb-16 sm:pb-24">
+      <section aria-label="What you owe" className="mb-10 rounded-lg border border-rule bg-surface shadow-card sm:mb-12">
         {summary.isPending ? (
-          <div className="skeleton h-[clamp(4rem,15vw,13rem)] w-2/3" />
+          <div className="p-5 sm:p-6">
+            <div className="skeleton h-4 w-24 rounded" />
+            <div className="skeleton mt-3 h-9 w-40 rounded" />
+          </div>
         ) : summary.isError ? (
-          <div className="flex flex-wrap items-center justify-between gap-4 py-6">
-            <p className="text-muted">What you owe couldn’t load. {errorMessage(summary.error)}</p>
-            <Button variant="secondary" onClick={() => void summary.refetch()}>
+          <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+            <p className="text-sm text-muted">What you owe couldn’t load. {errorMessage(summary.error)}</p>
+            <Button variant="secondary" size="sm" onClick={() => void summary.refetch()}>
               Try again
             </Button>
           </div>
         ) : count === 0 ? (
-          <p className="max-w-[12ch] font-display text-[clamp(3rem,8vw,7.5rem)] leading-[0.95] text-ink sm:max-w-none">You have nothing to pay.</p>
-        ) : (
-          <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-8">
+          <div className="flex items-center gap-4 p-5 sm:p-6">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-ok-soft text-ok">
+              <CircleCheck className="size-5" aria-hidden="true" />
+            </span>
             <div className="min-w-0">
-              <p className="font-display text-[clamp(4rem,16vw,14rem)] leading-none text-ink">
+              <p className="animate-rise text-lg font-semibold text-ink [animation-duration:450ms]">You have nothing to pay.</p>
+              <p className="text-sm text-muted">Charges for late, damaged or lost books appear here.</p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:p-6">
+            <div className="min-w-0">
+              <p className="text-[0.8125rem] font-medium text-muted">Outstanding</p>
+              <p className="mt-1 text-3xl font-semibold leading-9 tracking-tight text-ink">
                 <RollingNumber value={formatMoney(total)} />
               </p>
-              <p className="mt-4 max-w-[46ch] animate-rise text-lg leading-relaxed text-muted [animation-delay:300ms]">
+              <p className="mt-2 max-w-[60ch] text-sm leading-6 text-ink-soft">
                 {plural(count, "fine")} to pay. You can’t borrow or renew books until {count === 1 ? "it’s paid" : "they’re all paid"}.
               </p>
               {underway.length > 0 && (
-                <p className="mt-2 max-w-[46ch] animate-rise leading-relaxed text-muted">
+                <p className="mt-1 max-w-[60ch] text-sm leading-6 text-muted">
                   {underway.some((f) => f.paymentStatus === "PROCESSING")
                     ? "Your bank is still confirming a payment."
                     : `You’ve started a payment. If you don’t finish it, you can pay again after ${policy.paymentMinutes} minutes.`}
@@ -156,7 +169,7 @@ export function Fines() {
               )}
             </div>
             {underway.length < count && (
-              <Button size="lg" className="w-full sm:mb-2 sm:w-auto" onClick={startAll}>
+              <Button size="lg" className="w-full shrink-0 sm:w-auto" onClick={startAll}>
                 {count === 1 ? "Pay now" : underway.length > 0 ? "Pay the rest" : "Pay all"}
               </Button>
             )}
@@ -166,31 +179,37 @@ export function Fines() {
 
       {!neverFined && (
         <Section id="fines-heading" title="Every fine">
-          <FilterTabs
-            id="fines"
-            label="Show fines"
-            value={tab}
-            options={TABS}
-            onChange={(t) => {
-              setTab(t);
-              setPage(0);
-            }}
-          />
-          <Listing
-            query={list}
-            scope={tab}
-            noun={["fine", "fines"]}
-            onPageChange={setPage}
-            empty={EMPTY[tab]}
-            row={(fine) => <FineRow fine={fine} chosen={chosen.has(fine.id)} onToggle={count > 1 ? () => toggle(fine) : undefined} onHistory={() => setHistory(fine)} />}
-          />
+          <ListCard
+            tabs={
+              <FilterTabs
+                id="fines"
+                label="Show fines"
+                value={tab}
+                options={TABS}
+                className={cardTabs}
+                onChange={(t) => {
+                  setTab(t);
+                  setPage(0);
+                }}
+              />
+            }
+          >
+            <Listing
+              query={list}
+              scope={tab}
+              noun={["fine", "fines"]}
+              onPageChange={setPage}
+              empty={EMPTY[tab]}
+              row={(fine) => <FineRow fine={fine} chosen={chosen.has(fine.id)} onToggle={count > 1 ? () => toggle(fine) : undefined} onHistory={() => setHistory(fine)} />}
+            />
+          </ListCard>
         </Section>
       )}
 
       {chosen.size > 0 && (
-        <div className="sticky bottom-4 z-30 mt-8 flex animate-rise flex-wrap items-center justify-between gap-x-8 gap-y-3 border border-rule-strong bg-surface px-5 py-4 shadow-pop sm:px-7">
-          <p className="flex items-baseline gap-4 text-muted" role="status">
-            <span className="font-display text-3xl leading-none text-ink tnum">{formatMoney(chosenTotal)}</span>
+        <div className="sticky bottom-4 z-30 mt-4 flex animate-rise flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-rule-strong bg-surface px-4 py-3 shadow-pop [animation-duration:400ms] sm:px-5">
+          <p className="flex items-baseline gap-3 text-sm text-muted" role="status">
+            <span className="text-xl font-semibold text-ink tnum">{formatMoney(chosenTotal)}</span>
             {plural(chosen.size, "fine")} chosen
           </p>
           <div className="flex flex-wrap gap-2">
@@ -238,10 +257,10 @@ function FineRow({ fine, chosen, onToggle, onHistory }: { fine: Fine; chosen: bo
   const Row = selectable ? "label" : "div";
   const note = amountNote(fine);
   return (
-    <div className="py-6">
-      <Row className={cn("flex items-start gap-4 sm:gap-6 md:items-center", selectable && "group cursor-pointer")}>
+    <div className={cn("py-3.5 transition-colors", cardRow, chosen ? "bg-accent-soft/60" : selectable && "hover:bg-sunk/40")}>
+      <Row className={cn("flex items-start gap-3 sm:gap-4 md:items-center", selectable && "group cursor-pointer")}>
         {onToggle && (
-          <span className="relative mt-1 size-5 shrink-0 md:mt-0">
+          <span className="relative mt-0.5 size-4 shrink-0 md:mt-0">
             {selectable && (
               <>
                 <input
@@ -249,39 +268,37 @@ function FineRow({ fine, chosen, onToggle, onHistory }: { fine: Fine; chosen: bo
                   checked={chosen}
                   onChange={onToggle}
                   aria-label={`Choose the ${formatMoney(fine.outstandingAmount)} fine for ${fine.bookTitle}`}
-                  className="peer size-5 cursor-pointer appearance-none border border-rule-strong transition-colors duration-200 checked:border-accent checked:bg-accent group-hover:border-accent"
+                  className="peer size-4 cursor-pointer appearance-none rounded-[4px] border border-rule-strong bg-surface shadow-card transition-colors duration-150 checked:border-accent checked:bg-accent group-hover:border-accent"
                 />
-                <Check aria-hidden="true" strokeWidth={2.5} className="pointer-events-none absolute inset-0 m-auto hidden size-3.5 text-on-accent peer-checked:block peer-checked:animate-check-in" />
+                <Check aria-hidden="true" strokeWidth={3} className="pointer-events-none absolute inset-0 m-auto hidden size-3 text-on-accent peer-checked:block peer-checked:animate-check-in" />
               </>
             )}
           </span>
         )}
-        <span className="grid min-w-0 flex-1 gap-x-8 gap-y-3 md:grid-cols-[minmax(0,1fr)_12rem] md:items-center">
+        <span className="grid min-w-0 flex-1 gap-x-6 gap-y-1.5 md:grid-cols-[minmax(0,1fr)_13rem] md:items-center">
           <span className="min-w-0">
-            <span className={cn("block font-display text-[1.375rem] leading-tight wrap-break-word sm:text-2xl", pending ? "text-ink" : "text-ink-soft")}>
-              {fine.bookTitle}
-            </span>
-            <span className="mt-1 block text-sm text-muted wrap-break-word">
+            <span className={cn("block text-sm font-medium wrap-break-word", pending ? "text-ink" : "text-ink-soft")}>{fine.bookTitle}</span>
+            <span className="block text-[0.8125rem] text-muted wrap-break-word">
               {FINE_TYPE[fine.type]}, {formatDate(fine.createdAt)}
             </span>
-            {fine.reason && <span className="mt-0.5 block text-sm text-muted wrap-break-word">{fine.reason}</span>}
+            {fine.reason && <span className="block text-[0.8125rem] text-muted wrap-break-word">{fine.reason}</span>}
           </span>
-          <span>
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 md:block">
             <FineBadge status={fine.status} />
-            {payingOnline(fine) && <span className="mt-1.5 block text-sm text-muted">Payment in progress</span>}
+            {payingOnline(fine) && <span className="block text-[0.8125rem] text-warn md:mt-1">Payment in progress</span>}
             {fine.settledDate && (
-              <span className="mt-1.5 block text-sm text-muted">
+              <span className="block text-[0.8125rem] text-muted md:mt-1">
                 {formatDate(fine.settledDate)}
                 {fine.settlementSource && `, ${SETTLED_BY[fine.settlementSource]}`}
               </span>
             )}
           </span>
         </span>
-        <span className="shrink-0 text-right sm:w-36">
-          <span className={cn("block font-display text-3xl leading-none tnum sm:text-4xl", pending ? "text-ink" : "text-muted")}>
+        <span className="shrink-0 text-right sm:w-32">
+          <span className={cn("block text-[0.9375rem] font-semibold tnum", pending ? "text-ink" : "text-muted")}>
             {formatMoney(pending ? fine.outstandingAmount : fine.amount)}
           </span>
-          {note && <span className="mt-1.5 block text-sm text-muted tnum">{note}</span>}
+          {note && <span className="block text-[0.8125rem] text-muted tnum">{note}</span>}
         </span>
       </Row>
       {hasHistory(fine) && (
@@ -289,9 +306,9 @@ function FineRow({ fine, chosen, onToggle, onHistory }: { fine: Fine; chosen: bo
           type="button"
           aria-label={`Payment history: ${fine.bookTitle}`}
           onClick={onHistory}
-          className={cn("tap group mt-3 text-sm text-ink-soft transition-colors hover:text-ink", onToggle && "ml-9 sm:ml-11")}
+          className={cn("tap mt-1.5 text-[0.8125rem] font-medium text-accent transition-colors hover:text-accent-hover hover:underline underline-offset-4", onToggle && "ml-7 sm:ml-8")}
         >
-          <span className="draw-link">Payment history</span>
+          Payment history
         </button>
       )}
     </div>

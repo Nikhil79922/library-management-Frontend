@@ -66,15 +66,15 @@ export function Borrow({ book }: { book: BookResponse }) {
 
   // Anything still unknown could change the answer, unless the book itself already settles it.
   if (!stop && (subscription.isPending || loans.isPending || fines.isPending)) {
-    return <div className="skeleton h-13 w-44 rounded-full" role="status" aria-label="Checking whether you can borrow this" />;
+    return <div className="skeleton h-11 w-full rounded-md sm:w-44" role="status" aria-label="Checking whether you can borrow this" />;
   }
 
   if (stop) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-        <p className="max-w-[44ch] text-lg leading-snug text-ink-soft">{stop.text}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-lg border border-rule bg-sunk/60 px-4 py-3">
+        <p className="max-w-[52ch] text-sm leading-6 text-ink-soft">{stop.text}</p>
         {stop.fix && (
-          <ButtonLink href={stop.fix.href} size="lg" className="w-full sm:w-auto">
+          <ButtonLink href={stop.fix.href} className="w-full sm:w-auto">
             {stop.fix.label}
           </ButtonLink>
         )}
@@ -141,8 +141,8 @@ function BorrowForm({ book, max, onDone }: { book: BookResponse; max: number; on
       }}
     >
       <div aria-live="polite">
-        <p className="text-muted">Due back</p>
-        <p className="mt-1 font-display text-6xl leading-none text-ink tnum">{shortDate(dueAfter(shown))}</p>
+        <p className="text-[0.8125rem] font-medium text-muted">Due back</p>
+        <p className="mt-1 text-3xl font-semibold leading-9 tracking-tight text-ink tnum">{shortDate(dueAfter(shown))}</p>
       </div>
 
       <div>

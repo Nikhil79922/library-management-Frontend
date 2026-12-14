@@ -9,8 +9,8 @@ import { z } from "zod";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { FineHistory, hasHistory } from "@/components/library/fine-history";
 import { FINE_TYPE, FineBadge } from "@/components/library/status";
-import { Listing } from "@/components/library/listing";
 import { Button } from "@/components/ui/button";
+import { DataTable, IdCell, type Column, type TableSort } from "@/components/ui/data-table";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Field, FormError, Input, Textarea } from "@/components/ui/field";
 import { chargeProblem, payingOnline, refundable } from "@/lib/amounts";
@@ -20,6 +20,7 @@ import type { Fine, FineSettlementSource, FineStatus, PageResponse } from "@/lib
 import { applyFieldErrors, useFinePolicy } from "@/lib/hooks";
 import { queryKeys } from "@/lib/query-config";
 import { cn, formatDate, formatMoney } from "@/lib/utils";
+import { Figures } from "./loan-dialogs";
 import { MemberLink, useMembersById } from "./members";
 import { MAX_FINE_REASON } from "./money";
 
@@ -90,6 +91,20 @@ function settleSchema(action: SettleAction, most: number) {
 }
 type SettleValues = z.infer<ReturnType<typeof settleSchema>>;
 
+/** The fine's figures, ending in what this dialog is about: what's owed, what would be waived, or what can go back. */
+function settleFigures(fine: Fine, action: SettleAction, most: number) {
+  return [
+    { label: "Fine", value: formatMoney(fine.amount) },
+    fine.paidAmount > 0 && { label: "Paid so far", value: formatMoney(fine.paidAmount) },
+    fine.refundedAmount > 0 && { label: "Given back", value: `−${formatMoney(fine.refundedAmount)}` },
+    {
+      label: action === "pay" ? "Left to pay" : action === "waive" ? "To waive" : "Can be given back",
+      value: formatMoney(most),
+      strong: true,
+    },
+  ];
+}
+
 function SettleForm({ fine, action, onDone }: { fine: Fine; action: SettleAction; onDone: () => void }) {
   const queryClient = useQueryClient();
   const most = action === "refund" ? refundable(fine) : fine.outstandingAmount;
@@ -126,17 +141,19 @@ function SettleForm({ fine, action, onDone }: { fine: Fine; action: SettleAction
   const shownOnField = Object.keys(formState.errors).length > 0;
 
   return (
-    <form noValidate className="space-y-6" onSubmit={handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="space-y-5" onSubmit={handleSubmit((v) => save.mutate(v))}>
       <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
 
+      <Figures rows={settleFigures(fine, action, most)} />
+
       {action === "waive" && (
-        <p className="text-sm leading-relaxed text-ink-soft">
+        <p className="text-sm leading-6 text-ink-soft">
           The member won’t have to pay the {formatMoney(most)} they owe.
           {fine.paidAmount > 0 && ` They’ve already paid ${formatMoney(fine.paidAmount)}, which you can refund afterwards.`} This can’t be undone.
         </p>
       )}
       {action === "refund" && (
-        <p className="text-sm leading-relaxed text-ink-soft">
+        <p className="text-sm leading-6 text-ink-soft">
           Money paid online goes back the way it came. Hand back money paid at the desk yourself. This can’t be undone.
         </p>
       )}
@@ -177,7 +194,7 @@ export function FineActions({ fine, ask }: { fine: Fine; ask: AskFine }) {
   if (!hasFineActions(fine)) return null;
   if (payingOnline(fine)) {
     return (
-      <p className="max-w-[36ch] text-sm leading-relaxed text-muted">
+      <p className="max-w-[30ch] whitespace-normal text-left text-[0.8125rem] leading-5 text-muted">
         {fine.paymentStatus === "PROCESSING"
           ? "The bank is still confirming it. You can settle this fine here if it fails."
           : `If they don’t finish, you can settle it here after ${paymentMinutes} minutes.`}
@@ -186,18 +203,18 @@ export function FineActions({ fine, ask }: { fine: Fine; ask: AskFine }) {
   }
   if (fine.status !== "PENDING") {
     return (
-      <Button size="sm" variant="ghost" aria-label={`Refund: ${formatMoney(refundable(fine))} for ${fine.bookTitle}`} onClick={() => ask("refund", fine)}>
+      <Button size="xs" variant="ghost" aria-label={`Refund: ${formatMoney(refundable(fine))} for ${fine.bookTitle}`} onClick={() => ask("refund", fine)}>
         Refund
       </Button>
     );
   }
   const about = `${formatMoney(fine.outstandingAmount)} for ${fine.bookTitle}`;
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="secondary" aria-label={`Take payment: ${about}`} onClick={() => ask("pay", fine)}>
+    <div className="flex justify-end gap-1.5">
+      <Button size="xs" variant="secondary" aria-label={`Take payment: ${about}`} onClick={() => ask("pay", fine)}>
         Take payment
       </Button>
-      <Button size="sm" variant="ghost" aria-label={`Waive: ${about}`} onClick={() => ask("waive", fine)}>
+      <Button size="xs" variant="ghost" aria-label={`Waive: ${about}`} onClick={() => ask("waive", fine)}>
         Waive
       </Button>
     </div>
@@ -211,98 +228,125 @@ export function FineAmountNote({ fine, className }: { fine: Fine; className?: st
     // A refund can still be on its way, or have failed: the history says which.
     fine.refundedAmount > 0 && `Refund: ${formatMoney(fine.refundedAmount)}`,
   ].filter(Boolean);
-  return notes.length > 0 ? <span className={cn("block text-sm leading-5 text-muted", className)}>{notes.join(", ")}</span> : null;
+  return notes.length > 0 ? <span className={cn("block text-[0.8125rem] font-normal leading-5 text-muted", className)}>{notes.join(", ")}</span> : null;
 }
-
-const columns = (withMember: boolean) =>
-  cn(
-    "md:grid md:items-start md:gap-x-6",
-    withMember
-      ? "md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_6rem_9.5rem] xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)_7rem_6rem_11.5rem_15rem]"
-      : "md:grid-cols-[minmax(0,1.7fr)_6rem_9.5rem] xl:grid-cols-[minmax(0,1.9fr)_8rem_6rem_11.5rem_15rem]",
-  );
 
 export function FineList({
   query,
-  scope,
+  scope = "",
   withMember,
   empty,
   onPageChange,
+  toolbar,
+  sort,
+  className,
 }: {
   query: UseQueryResult<PageResponse<Fine>>;
-  /** See Listing. */
+  /** What the list is showing (a tab, a filter). */
   scope?: string;
   /** Show whose fine it is. Off on a member's own page. */
   withMember?: boolean;
-  empty: { title: string; description?: React.ReactNode };
+  empty: { title: string; description?: React.ReactNode; action?: React.ReactNode };
   onPageChange: (page: number) => void;
+  /** Filters, tabs and sort, at the top of the table's card. */
+  toolbar?: React.ReactNode;
+  /** Makes the date and amount headings sort the list. Leave out where the order is fixed. */
+  sort?: TableSort;
+  className?: string;
 }) {
   const settlement = useFineSettlement();
   const members = useMembersById(withMember ? (query.data?.content ?? []).map((f) => f.userId) : []);
-  const grid = columns(!!withMember);
+
+  const columns: Column<Fine>[] = [
+    { key: "id", header: "ID", cell: (fine) => <IdCell id={fine.id} />, className: "w-16" },
+    { key: "book", header: "Book", cell: (fine) => <FineAbout fine={fine} /> },
+    ...(withMember
+      ? [
+          {
+            key: "member",
+            header: "Member",
+            cell: (fine: Fine) => (
+              <div className="min-w-24 max-w-40">
+                <MemberLink id={fine.userId} member={members.get(fine.userId)} className="block truncate pointer-coarse:leading-11" />
+              </div>
+            ),
+          } satisfies Column<Fine>,
+        ]
+      : []),
+    { key: "type", header: "Type", cell: (fine) => FINE_TYPE[fine.type], className: "whitespace-nowrap" },
+    { key: "added", header: "Added", sort: "createdAt", firstDir: "desc", cell: (fine) => formatDate(fine.createdAt), className: "whitespace-nowrap tnum" },
+    {
+      key: "amount",
+      header: "Amount",
+      sort: "amount",
+      firstDir: "desc",
+      align: "right",
+      cell: (fine) => (
+        <>
+          <span className="whitespace-nowrap font-medium text-ink">{formatMoney(fine.amount)}</span>
+          <FineAmountNote fine={fine} className="ml-auto max-w-32 text-xs" />
+        </>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      cell: (fine) => {
+        const how = settledHow(fine);
+        return (
+          <div className="min-w-32 max-w-52">
+            <FineBadge status={fine.status} />
+            {how && <p className="mt-1 text-xs leading-4 text-muted">{how}</p>}
+            {hasHistory(fine) && (
+              <button
+                type="button"
+                aria-label={`Payment history: ${fine.bookTitle}`}
+                onClick={() => settlement.ask("history", fine)}
+                className="tap mt-1 block text-xs font-medium text-accent hover:underline"
+              >
+                Payment history
+              </button>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <>
-      <Listing
+      <DataTable
         query={query}
-        scope={scope}
+        toolbar={toolbar}
+        className={className}
+        columns={columns}
+        sort={sort}
+        minWidth={withMember ? "min-w-[920px]" : "min-w-[780px]"}
         noun={["fine", "fines"]}
         empty={empty}
         onPageChange={onPageChange}
-        header={
-          <div className={grid}>
-            <span>Book</span>
-            {withMember && <span>Member</span>}
-            <span className="hidden xl:block">Type</span>
-            <span className="text-right">Amount</span>
-            <span>Status</span>
-          </div>
-        }
-        row={(fine) => {
-          const how = settledHow(fine);
-          return (
-            <div className={cn("relative py-5", grid)}>
-              <div className="min-w-0 pr-28 md:pr-0">
-                <p className="font-display text-xl leading-snug text-ink wrap-break-word">{fine.bookTitle}</p>
-                <p className="mt-1 text-sm text-muted wrap-break-word">
-                  <span className="text-ink-soft xl:hidden">
-                    {FINE_TYPE[fine.type]}
-                    {fine.reason && ": "}
-                  </span>
-                  {fine.reason}
-                </p>
-                {fine.waiverReason && <p className="mt-1 text-sm text-ink-soft wrap-break-word">Waived: {fine.waiverReason}</p>}
-              </div>
-              {withMember && <MemberLink id={fine.userId} member={members.get(fine.userId)} className="mt-1 md:mt-0.5" />}
-              <p className="hidden pt-0.5 leading-7 text-ink-soft xl:block">{FINE_TYPE[fine.type]}</p>
-              <p className="absolute right-0 top-5 text-lg leading-7 text-ink tnum md:static md:pt-0.5 text-right md:text-base">
-                {formatMoney(fine.amount)}
-                <FineAmountNote fine={fine} />
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 md:mt-0 md:block">
-                <FineBadge status={fine.status} />
-                {how && <p className="text-sm text-muted md:mt-1.5 md:text-xs md:leading-relaxed">{how}</p>}
-                {hasHistory(fine) && (
-                  <button
-                    type="button"
-                    aria-label={`Payment history: ${fine.bookTitle}`}
-                    onClick={() => settlement.ask("history", fine)}
-                    className="tap group text-sm text-ink-soft hover:text-ink md:mt-1 md:block md:text-xs"
-                  >
-                    <span className="draw-link">Payment history</span>
-                  </button>
-                )}
-              </div>
-              {hasFineActions(fine) && (
-                <div className="mt-4 md:col-span-full xl:col-span-1 xl:mt-0 xl:justify-self-end">
-                  <FineActions fine={fine} ask={settlement.ask} />
-                </div>
-              )}
-            </div>
-          );
-        }}
+        rowKey={(fine) => `${scope}:${fine.id}`}
+        actions={(fine) => (hasFineActions(fine) ? <FineActions fine={fine} ask={settlement.ask} /> : null)}
       />
       {settlement.dialog}
     </>
+  );
+}
+
+/** The book, and why it was fined: the reason given, and staff's reason for waiving it. */
+function FineAbout({ fine }: { fine: Fine }) {
+  return (
+    <div className="min-w-44 max-w-88">
+      {/* Sized by the column, not the title, so a long title is cut short before the table has to scroll. */}
+      <div className="w-0 min-w-full truncate font-medium text-ink" title={fine.bookTitle}>
+        {fine.bookTitle}
+      </div>
+      {fine.reason && (
+        <p className="line-clamp-2 text-[0.8125rem] text-muted wrap-break-word" title={fine.reason}>
+          {fine.reason}
+        </p>
+      )}
+      {fine.waiverReason && <p className="line-clamp-2 text-[0.8125rem] text-ink-soft wrap-break-word">Waived: {fine.waiverReason}</p>}
+    </div>
   );
 }

@@ -111,23 +111,23 @@ export function DialogContent({
   return (
     <RadixDialog.Portal>
       {/* The blur is for desktop only: on a phone's GPU it costs more frames than it's worth. */}
-      <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/70 pointer-fine:backdrop-blur-[3px] data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out" />
+      <RadixDialog.Overlay className="fixed inset-0 z-50 bg-[#0c111d]/50 dark:bg-black/70 data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out" />
       <RadixDialog.Content
         ref={liftAboveKeyboard}
         data-lenis-prevent
         className={cn(
           "fixed z-50 flex max-w-lg flex-col overflow-hidden border-rule-strong bg-surface shadow-pop focus:outline-none data-[state=closed]:pointer-events-none",
           // From sm: centred with inset + auto margins rather than translate(-50%), so there's no half-pixel blur and the animation owns transform.
-          "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[min(90dvh,760px)] sm:w-[calc(100vw-2rem)] sm:rounded-xl sm:border sm:data-[state=open]:animate-dialog-in sm:data-[state=closed]:animate-dialog-out",
+          "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[min(90dvh,760px)] sm:w-[calc(100vw-2rem)] sm:rounded-xl sm:border sm:border-rule sm:data-[state=open]:animate-dialog-in sm:data-[state=closed]:animate-dialog-out",
           // Phones: a sheet on the bottom edge, within reach of a thumb.
           "max-sm:inset-x-0 max-sm:bottom-(--keyboard,0px) max-sm:max-h-[calc(92dvh-var(--keyboard,0px))] max-sm:max-w-none max-sm:rounded-t-[14px] max-sm:border-t max-sm:pb-[env(safe-area-inset-bottom)] max-sm:data-[state=open]:animate-sheet-in max-sm:data-[state=closed]:animate-sheet-out",
           className,
         )}
       >
-        <div className="relative flex shrink-0 items-start justify-between gap-4 border-b border-rule px-5 pb-4 pt-5 max-sm:touch-none max-sm:pt-7 sm:px-6" {...drag}>
+        <div className="relative flex shrink-0 items-start justify-between gap-4 border-b border-rule px-5 pb-3.5 pt-4 max-sm:touch-none max-sm:pt-7 sm:px-6" {...drag}>
           <span aria-hidden="true" className="absolute left-1/2 top-2.5 h-1 w-10 -translate-x-1/2 rounded-full bg-rule-strong sm:hidden" />
           <div className="min-w-0 wrap-break-word">
-            <RadixDialog.Title className="font-display text-3xl leading-tight text-ink">{title}</RadixDialog.Title>
+            <RadixDialog.Title className="text-lg font-semibold leading-7 text-ink">{title}</RadixDialog.Title>
             {description ? (
               <RadixDialog.Description className="mt-1 text-sm text-muted">{description}</RadixDialog.Description>
             ) : (

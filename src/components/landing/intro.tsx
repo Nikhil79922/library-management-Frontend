@@ -72,22 +72,22 @@ export function Intro() {
   if (gone) return null;
 
   return (
-    <div ref={ref} className="intro fixed inset-0 z-[80] flex flex-col items-center justify-center bg-[#0a0a09] text-[#f2ede1]">
-      <div aria-hidden="true" className="flex flex-col items-center gap-6">
-        <Mark className="intro-mark size-14 sm:size-16" />
-        <p className="line-mask font-display text-6xl leading-none sm:text-8xl">
+    <div ref={ref} className="intro dark fixed inset-0 z-[80] flex flex-col items-center justify-center bg-paper text-ink">
+      <div aria-hidden="true" className="flex flex-col items-center gap-5">
+        <Mark className="intro-mark size-12 sm:size-14" />
+        <p className="line-mask text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
           <span className="[animation-delay:500ms]">Folio</span>
         </p>
       </div>
       <button
         type="button"
         data-skip=""
-        className="caps absolute bottom-12 right-5 h-10 rounded-full border border-[#413c34] px-5 transition-colors hover:border-[#d6b56c] hover:text-[#d6b56c] sm:right-10"
+        className="absolute bottom-12 right-5 inline-flex h-9 items-center rounded-md border border-rule-strong px-4 text-sm font-medium text-ink-soft transition-colors hover:bg-sunk hover:text-ink sm:right-10 pointer-coarse:h-11"
       >
         Skip
       </button>
-      <span aria-hidden="true" className="absolute inset-x-5 bottom-7 h-px bg-[#272420] sm:inset-x-10">
-        <span className="intro-progress absolute inset-0 origin-left bg-[#d6b56c]" />
+      <span aria-hidden="true" className="absolute inset-x-5 bottom-7 h-0.5 overflow-hidden rounded-full bg-rule sm:inset-x-10">
+        <span className="intro-progress absolute inset-0 origin-left bg-accent" />
       </span>
     </div>
   );

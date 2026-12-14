@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CreditCard } from "lucide-react";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import type { PaymentGateway } from "@/lib/api/types";
 import { partPaymentProblem } from "@/lib/amounts";
@@ -103,23 +104,24 @@ export function GatewayDialog({
           }}
         >
           <fieldset disabled={busy}>
-            <legend className="text-sm text-muted">Pay with</legend>
-            <div className="mt-2 border-t border-rule">
+            <legend className="text-sm font-medium text-ink-soft">Pay with</legend>
+            <div className="mt-2 grid gap-2">
               {GATEWAYS.map((g) => (
-                <label key={g.value} className="group flex min-h-16 cursor-pointer items-center gap-4 border-b border-rule py-3">
+                <label
+                  key={g.value}
+                  className="group flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-rule-strong bg-surface px-3.5 py-3 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-sunk/50 has-checked:border-accent has-checked:bg-accent-soft/50 has-checked:shadow-[0_0_0_1px_var(--accent)]"
+                >
                   <input
                     type="radio"
                     name="gateway"
                     value={g.value}
                     checked={gateway === g.value}
                     onChange={() => setGateway(g.value)}
-                    className="size-5 shrink-0 cursor-pointer appearance-none rounded-full border border-rule-strong transition-[border-width,border-color] duration-200 checked:border-[6px] checked:border-accent"
+                    className="size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-rule-strong bg-surface transition-[border-width,border-color] duration-150 checked:border-[5px] checked:border-accent"
                   />
                   <span className="min-w-0">
-                    <span className={cn("block font-display text-2xl leading-tight transition-colors", gateway === g.value ? "text-ink" : "text-muted group-hover:text-ink")}>
-                      {GATEWAY[g.value]}
-                    </span>
-                    <span className="block text-sm text-muted">{g.detail}</span>
+                    <span className="block text-sm font-medium text-ink">{GATEWAY[g.value]}</span>
+                    <span className="block text-[0.8125rem] text-muted">{g.detail}</span>
                   </span>
                 </label>
               ))}
@@ -133,9 +135,9 @@ export function GatewayDialog({
                   type="button"
                   disabled={busy}
                   onClick={() => setPart("")}
-                  className="tap group text-sm text-ink-soft transition-colors hover:text-ink"
+                  className="tap text-sm font-medium text-accent underline-offset-4 transition-colors hover:text-accent-hover hover:underline"
                 >
-                  <span className="draw-link">Pay only part of it</span>
+                  Pay only part of it
                 </button>
               ) : (
                 <Field
@@ -149,7 +151,7 @@ export function GatewayDialog({
             </div>
           )}
 
-          <p className="mt-5 text-sm leading-relaxed text-muted">
+          <p className="mt-5 text-[0.8125rem] leading-5 text-muted">
             You’ll leave for {GATEWAY[gateway]}’s payment page and come back here afterwards. Finish within {plural(paymentMinutes, "minute")}, or the
             payment is cancelled.
           </p>
@@ -219,15 +221,21 @@ function PendingNoticeBody({
   return (
     <aside
       aria-label="Unfinished payment"
-      className={cn("flex animate-rise flex-wrap items-center justify-between gap-x-10 gap-y-5 border-y border-accent/50 bg-accent-soft px-5 py-6 sm:px-8", className)}
+      className={cn(
+        "flex animate-rise flex-wrap items-center justify-between gap-x-8 gap-y-4 rounded-lg border border-accent/30 bg-accent-soft px-4 py-4 [animation-duration:450ms] sm:px-5",
+        className,
+      )}
     >
-      <div className="min-w-0 flex-1 basis-72">
-        <p className="font-display text-[1.75rem] leading-tight text-ink">You haven’t finished paying for {what}</p>
-        <p className="mt-1.5 text-ink-soft">
-          {canContinue
-            ? `${record.amount === undefined ? "The payment page" : `The ${formatMoney(record.amount, record.currency)} payment page`} stays open for ${plural(minutesLeft(record), "more minute")}.`
-            : "The payment page didn’t open, and nothing has been charged."}
-        </p>
+      <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+        <CreditCard className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-[0.9375rem] font-semibold text-ink">You haven’t finished paying for {what}</p>
+          <p className="mt-0.5 text-sm text-ink-soft">
+            {canContinue
+              ? `${record.amount === undefined ? "The payment page" : `The ${formatMoney(record.amount, record.currency)} payment page`} stays open for ${plural(minutesLeft(record), "more minute")}.`
+              : "The payment page didn’t open, and nothing has been charged."}
+          </p>
+        </div>
       </div>
       <Button loading={leaving} onClick={() => (canContinue ? leave(record.paymentUrl) : onRetry?.(record))}>
         Continue payment

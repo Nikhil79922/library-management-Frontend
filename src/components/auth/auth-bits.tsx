@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils";
 
 export function AuthHeading({ title, description }: { title: string; description?: React.ReactNode }) {
   return (
-    <div className="mb-8">
-      <h1 className="font-display text-[2.75rem] leading-[1] text-ink sm:text-[3.5rem]">
+    <div className="mb-7">
+      <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem] sm:leading-9">
         <Lines lines={[title]} />
       </h1>
-      {description && <p className="mt-4 leading-relaxed text-muted">{description}</p>}
+      {description && <p className="mt-2 text-[0.9375rem] leading-6 text-muted">{description}</p>}
     </div>
   );
 }
@@ -59,7 +59,7 @@ export function GoogleButton({ label = "Continue with Google" }: { label?: strin
   return (
     <a
       href="/oauth2/authorization/google"
-      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-full border border-rule-strong px-3 text-sm text-ink transition-colors hover:border-ink-soft hover:bg-sunk/40"
+      className="inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border border-rule-strong bg-surface px-3 text-sm font-medium text-ink shadow-card transition-colors hover:bg-sunk"
     >
       <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
         <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
@@ -74,7 +74,7 @@ export function GoogleButton({ label = "Continue with Google" }: { label?: strin
 
 export function Divider({ label }: { label: string }) {
   return (
-    <div className="my-6 flex items-center gap-3 text-xs text-muted">
+    <div className="my-6 flex items-center gap-3 text-[0.8125rem] text-muted">
       <span className="h-px flex-1 bg-rule" />
       {label}
       <span className="h-px flex-1 bg-rule" />

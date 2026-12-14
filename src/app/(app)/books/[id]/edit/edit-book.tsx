@@ -30,10 +30,11 @@ export function EditBook() {
 
   return (
     <>
-      <Link href={`/books/${id}`} className={cn(backLink, "mb-6 pointer-coarse:mb-3")}>
-        <ChevronLeft className="size-4 shrink-0" /> <span className="truncate">{book.data.title}</span>
-      </Link>
-      <PageHeader title="Edit book" />
+      <PageHeader title="Edit book" description="Fields are required unless marked optional.">
+        <Link href={`/books/${id}`} className={cn(backLink, "mb-3 pointer-coarse:mb-0")}>
+          <ChevronLeft className="size-4 shrink-0" /> <span className="truncate">{book.data.title}</span>
+        </Link>
+      </PageHeader>
       <BookForm key={book.data.updatedAt} book={book.data} />
     </>
   );

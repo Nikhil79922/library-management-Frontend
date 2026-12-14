@@ -8,6 +8,7 @@ interface PaginationProps {
   size: number;
   onPageChange: (page: number) => void;
   noun?: [string, string];
+  className?: string;
 }
 
 function pageWindow(current: number, total: number): Array<number | "gap"> {
@@ -23,21 +24,21 @@ function pageWindow(current: number, total: number): Array<number | "gap"> {
 }
 
 // 36px on mouse, 44px on touch screens.
-const pageButton = "inline-flex h-9 min-w-9 items-center justify-center rounded-md transition-[background-color,color,opacity,scale] duration-200 active:scale-90 pointer-coarse:h-11 pointer-coarse:min-w-11";
+const pageButton = "inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-transparent text-sm transition-[background-color,color,border-color] duration-150 pointer-coarse:h-11 pointer-coarse:min-w-11";
 
 /**
  * Sized by its own width (container queries): the numbered window needs about 450px on touch screens,
  * so narrower placements (phones, beside the catalogue's filter column) show "Page 3 of 62" instead.
  */
-export function Pagination({ page, totalPages, totalElements, size, onPageChange, noun = ["result", "results"] }: PaginationProps) {
+export function Pagination({ page, totalPages, totalElements, size, onPageChange, noun = ["result", "results"], className }: PaginationProps) {
   if (totalElements === 0) return null;
   const from = page * size + 1;
   const to = Math.min(totalElements, (page + 1) * size);
 
   return (
-    <nav aria-label="Pagination" className="@container mt-8">
+    <nav aria-label="Pagination" className={cn("@container", className ?? "mt-6")}>
       <div className="flex flex-col items-center gap-3 @2xl:flex-row @2xl:justify-between @2xl:gap-4">
-        <p className="text-center text-sm text-muted tnum">
+        <p className="text-center text-[0.8125rem] text-muted tnum">
           Showing {formatNumber(from)}–{formatNumber(to)} of {formatNumber(totalElements)}{" "}
           {totalElements === 1 ? noun[0] : noun[1]}
         </p>
@@ -70,7 +71,7 @@ export function Pagination({ page, totalPages, totalElements, size, onPageChange
                     className={cn(
                       pageButton,
                       "px-2 text-sm tnum transition-colors",
-                      p === page ? "bg-ink text-paper font-semibold" : "text-ink-soft hover:bg-sunk",
+                      p === page ? "border-rule-strong bg-surface font-semibold text-ink shadow-card" : "text-ink-soft hover:bg-sunk",
                     )}
                   >
                     {p + 1}

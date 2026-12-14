@@ -5,9 +5,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import { DESK_PAGE_SIZE, useClampPage, useListParams } from "@/components/desk/use-list-params";
-import { Listing } from "@/components/library/listing";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DataTable, TwoLine, type Column } from "@/components/ui/data-table";
 import { FormError } from "@/components/ui/field";
 import { Badge, PageHeader } from "@/components/ui/misc";
 import { ApiError, errorMessage } from "@/lib/api/client";
@@ -17,8 +17,58 @@ import { queryKeys } from "@/lib/query-config";
 import { cn, formatMoney, plural } from "@/lib/utils";
 import { PlanDialog, type PlanDialogState } from "./plan-dialog";
 
-const grid =
-  "md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_5.5rem_9rem] md:items-start md:gap-x-6 xl:grid-cols-[minmax(0,1fr)_7rem_6rem_6rem_7rem_4rem_12rem]";
+const columns: Column<SubscriptionPlan>[] = [
+  {
+    key: "plan",
+    header: "Plan",
+    cell: (plan) => (
+      <TwoLine
+        className={cn("max-w-72", !plan.active && "opacity-65")}
+        primary={plan.name}
+        secondary={<span title={plan.description}>{plan.description}</span>}
+      />
+    ),
+  },
+  {
+    key: "code",
+    header: "Code",
+    className: "whitespace-nowrap",
+    cell: (plan) => <span className="font-mono text-[0.8125rem] text-ink-soft">{plan.planCode}</span>,
+  },
+  {
+    key: "price",
+    header: "Price",
+    align: "right",
+    className: "whitespace-nowrap",
+    cell: (plan) => <span className="font-medium text-ink">{formatMoney(plan.price, plan.currency)}</span>,
+  },
+  { key: "length", header: "Length", align: "right", className: "whitespace-nowrap", cell: (plan) => plural(plan.durationDays, "day") },
+  { key: "books", header: "Books", align: "right", cell: (plan) => plan.maxBooksAllowed },
+  { key: "days", header: "Days each", align: "right", className: "whitespace-nowrap", cell: (plan) => plan.maxDaysPerBook },
+  {
+    key: "order",
+    header: "Order",
+    align: "right",
+    cell: (plan) => <span className="text-muted">{plan.displayOrder ?? "—"}</span>,
+  },
+  {
+    key: "status",
+    header: "Status",
+    cell: (plan) => (
+      <div className="flex max-w-88 flex-wrap gap-1.5">
+        <Badge tone={plan.active ? "ok" : "neutral"}>{plan.active ? "Active" : "Not active"}</Badge>
+        {plan.featured && <Badge tone="accent">Featured</Badge>}
+        {plan.badgeText && (
+          <Badge className="max-w-40">
+            <span className="min-w-0 truncate" title={plan.badgeText}>
+              {plan.badgeText}
+            </span>
+          </Badge>
+        )}
+      </div>
+    ),
+  },
+];
 
 export function DeskPlans() {
   const list = useListParams();
@@ -48,8 +98,12 @@ export function DeskPlans() {
         description="The memberships people can buy. Turn one off to stop new sign-ups without touching anyone who already has it."
         actions={<Button onClick={create}>New plan</Button>}
       />
-      <Listing
+      <DataTable
         query={query}
+        caption="Plans, in the order members see them"
+        className="relative"
+        columns={columns}
+        minWidth="min-w-[920px]"
         noun={["plan", "plans"]}
         empty={{
           title: "No plans yet",
@@ -57,52 +111,15 @@ export function DeskPlans() {
           action: <Button onClick={create}>New plan</Button>,
         }}
         onPageChange={(p) => list.goTo(p)}
-        header={
-          <div className={grid}>
-            <span>Plan</span>
-            <span className="text-right">Price</span>
-            <span className="xl:hidden">Length</span>
-            <span className="xl:hidden">Limits</span>
-            <span className="hidden text-right xl:block">Length</span>
-            <span className="hidden text-right xl:block">Books</span>
-            <span className="hidden text-right xl:block">Days each</span>
-            <span className="hidden text-right xl:block">Order</span>
-          </div>
-        }
-        row={(plan) => (
-          <div className={cn("relative py-6", grid)}>
-            <div className={cn("min-w-0", !plan.active && "opacity-65")}>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1.5 pr-24 md:pr-0">
-                <p className="min-w-0 font-display text-2xl leading-tight text-ink wrap-break-word">{plan.name}</p>
-                <span className="flex flex-wrap gap-1.5">
-                  {!plan.active && <Badge>Not active</Badge>}
-                  {plan.featured && <Badge tone="accent">Featured</Badge>}
-                  {plan.badgeText && <Badge className="whitespace-normal wrap-anywhere">{plan.badgeText}</Badge>}
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted wrap-anywhere">{plan.planCode}</p>
-              <p className="mt-2 line-clamp-2 max-w-[60ch] text-sm leading-relaxed text-ink-soft wrap-break-word">{plan.description}</p>
-            </div>
-            <p className="absolute right-0 top-6 text-lg leading-10 text-ink tnum md:static md:text-right md:text-base md:leading-10">
-              {formatMoney(plan.price, plan.currency)}
-            </p>
-            <p className="mt-3 text-sm leading-6 text-ink-soft tnum md:mt-0 md:leading-10 xl:hidden">{plural(plan.durationDays, "day")}</p>
-            <p className="text-sm leading-6 text-ink-soft tnum md:leading-10 xl:hidden">
-              {plural(plan.maxBooksAllowed, "book")} <span className="text-muted">for {plural(plan.maxDaysPerBook, "day")}</span>
-            </p>
-            <p className="hidden text-right leading-10 text-ink-soft tnum xl:block">{plural(plan.durationDays, "day")}</p>
-            <p className="hidden text-right leading-10 text-ink-soft tnum xl:block">{plan.maxBooksAllowed}</p>
-            <p className="hidden text-right leading-10 text-ink-soft tnum xl:block">{plan.maxDaysPerBook}</p>
-            <p className="hidden text-right leading-10 text-muted tnum xl:block">{plan.displayOrder ?? "—"}</p>
-            <div className="mt-4 flex gap-2 md:col-span-full xl:col-span-1 xl:mt-0 xl:justify-end">
-              <Button size="sm" variant="secondary" aria-label={`Edit ${plan.name}`} onClick={() => setEditing({ plan, nextOrder })}>
-                Edit
-              </Button>
-              <Button size="sm" variant="quiet-danger" aria-label={`Delete ${plan.name}`} onClick={() => setDeleting(plan)}>
-                Delete
-              </Button>
-            </div>
-          </div>
+        actions={(plan) => (
+          <>
+            <Button size="xs" variant="secondary" aria-label={`Edit ${plan.name}`} onClick={() => setEditing({ plan, nextOrder })}>
+              Edit
+            </Button>
+            <Button size="xs" variant="quiet-danger" aria-label={`Delete ${plan.name}`} onClick={() => setDeleting(plan)}>
+              Delete
+            </Button>
+          </>
         )}
       />
       <PlanDialog state={editing} onClose={() => setEditing(null)} />

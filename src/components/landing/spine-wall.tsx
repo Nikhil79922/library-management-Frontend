@@ -12,14 +12,14 @@ import row3 from "./spines/row-3.webp";
  */
 const ROWS: StaticImageData[] = [row0, row1, row2, row3];
 
-/** Shelves that drift slowly past each other. */
+/** Shelves that drift slowly past each other. Sits inside a dark box (Lamp), whose tokens colour the shelf boards. */
 export function SpineWall({ rows = 4, className }: { rows?: number; className?: string }) {
   return (
     <div aria-hidden="true" className={cn("pointer-events-none absolute inset-0 flex select-none flex-col justify-center", className)}>
       {Array.from({ length: rows }, (_, i) => {
         const img = ROWS[i % ROWS.length];
         return (
-          <div key={i} className="shrink-0 overflow-hidden border-b-[10px] border-[#1c1712] pt-3">
+          <div key={i} className="shrink-0 overflow-hidden border-b-[10px] border-sunk pt-3">
             <div
               className="shelf"
               style={

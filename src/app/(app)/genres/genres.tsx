@@ -5,19 +5,18 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { ArchiveRestore, ArchiveX, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArchiveRestore, ArchiveX, ChevronRight, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { genresApi } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/api/client";
 import type { GenreResponse } from "@/lib/api/types";
 import { buildGenreTree, flattenTree, queryKeys, useDebounced, useGenres, type GenreNode } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
-import { cn } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/field";
-import { Badge, EmptyState, PageHeader } from "@/components/ui/misc";
+import { SearchInput, Table, TwoLine, type Column } from "@/components/ui/data-table";
+import { Badge, EmptyState, PageHeader, Panel } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/spinner";
 import dynamic from "next/dynamic";
 import type { GenreDialogState } from "./genre-dialog";
@@ -46,6 +45,14 @@ export function Genres() {
 
   const tree = useMemo(() => buildGenreTree(genres.data ?? []), [genres.data]);
   const count = genres.data?.length ?? 0;
+  const nameOf = useMemo(() => new Map((genres.data ?? []).map((g) => [g.id, g.name])), [genres.data]);
+
+  // Top-level genres start open, deeper branches closed, until someone says otherwise.
+  const [openState, setOpenState] = useState<Record<number, boolean>>({});
+  const isOpen = (n: GenreNode) => openState[n.id] ?? n.depth === 0;
+  const toggle = (n: GenreNode) => setOpenState((s) => ({ ...s, [n.id]: !isOpen(n) }));
+  const branches = useMemo(() => flattenTree(tree).filter((n) => n.children.length > 0), [tree]);
+  const setAll = (open: boolean) => setOpenState(Object.fromEntries(branches.map((n) => [n.id, open])));
 
   const search = useQuery({
     queryKey: queryKeys.genreSearch(debounced),
@@ -53,6 +60,49 @@ export function Genres() {
     enabled: debounced.length >= 1,
     select: (p) => (canManage ? p.content : p.content.filter((g) => g.active)),
   });
+
+  const handlers: Handlers = {
+    onEdit: (g) => setDialog({ mode: "edit", genre: g }),
+    onAddChild: (g) => setDialog({ mode: "create", parentId: g.id }),
+    onConfirm: (kind, genre) => setConfirm({ kind, genre }),
+  };
+
+  const searchBox = (
+    <SearchInput
+      id="genre-search"
+      label="Search genres"
+      placeholder="Search by name or code"
+      value={term}
+      onChange={(e) => setTerm(e.target.value)}
+      className="w-full"
+    />
+  );
+
+  const loadingOrEmpty = genres.isPending ? (
+    <div role="status" aria-label="Loading genres" className="space-y-px">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div key={i} className="flex items-center gap-6 border-b border-rule px-4 py-3.5 last:border-b-0 sm:px-5">
+          <Skeleton className="h-4 w-1/4" />
+          <Skeleton className="h-4 w-1/6" />
+          <Skeleton className="h-4 w-1/6" />
+        </div>
+      ))}
+    </div>
+  ) : genres.isError ? (
+    <EmptyState
+      className={canManage ? "m-4 border-0" : undefined}
+      title="Couldn't load genres"
+      description={errorMessage(genres.error)}
+      action={<Button variant="secondary" onClick={() => genres.refetch()}>Try again</Button>}
+    />
+  ) : count === 0 ? (
+    <EmptyState
+      className={canManage ? "m-4 border-0" : undefined}
+      title="No genres yet"
+      description={canManage ? "Create a genre before adding books. Every book belongs to one." : "Genres will appear once staff create them."}
+      action={canManage ? <Button onClick={() => setDialog({ mode: "create" })}>Create the first genre</Button> : undefined}
+    />
+  ) : null;
 
   return (
     <>
@@ -68,43 +118,38 @@ export function Genres() {
         }
       />
 
-      <div className="relative mb-8 max-w-xl">
-        <Search className="pointer-events-none absolute left-0 top-1/2 size-5 -translate-y-1/2 text-muted" strokeWidth={1.25} aria-hidden="true" />
-        <label htmlFor="genre-search" className="sr-only">
-          Search genres
-        </label>
-        <Input id="genre-search" type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search by name or code" className="h-14 rounded-none border-x-0 border-t-0 pl-9 pr-0 font-display text-2xl focus:ring-0 pointer-fine:text-2xl" />
-      </div>
-
-      {debounced ? (
-        <SearchResults query={search} term={debounced} />
-      ) : genres.isPending ? (
-        <div className="space-y-2">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-16" />
-          ))}
-        </div>
-      ) : genres.isError ? (
-        <EmptyState title="Couldn't load genres" description={errorMessage(genres.error)} action={<Button variant="secondary" onClick={() => genres.refetch()}>Try again</Button>} />
-      ) : count === 0 ? (
-        <EmptyState
-          title="No genres yet"
-          description={canManage ? "Create a genre before adding books. Every book belongs to one." : "Genres will appear once staff create them."}
-          action={canManage ? <Button onClick={() => setDialog({ mode: "create" })}>Create the first genre</Button> : undefined}
-        />
+      {canManage ? (
+        <Panel className="overflow-hidden">
+          {/* The search box keeps its place whatever shows below it, so typing never loses focus. */}
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-rule px-4 py-3 sm:px-5">
+            <div className="w-full sm:w-80">{searchBox}</div>
+            {!debounced && !loadingOrEmpty && (
+              <div className="flex items-center gap-2">
+                <p className="mr-1 text-sm text-muted tnum">{plural(count, "genre")}</p>
+                {branches.length > 0 && (
+                  <>
+                    <Button variant="ghost" size="xs" onClick={() => setAll(true)}>
+                      Expand all
+                    </Button>
+                    <Button variant="ghost" size="xs" onClick={() => setAll(false)}>
+                      Collapse all
+                    </Button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+          {debounced ? (
+            <StaffSearchResults query={search} term={debounced} nameOf={nameOf} handlers={handlers} />
+          ) : (
+            (loadingOrEmpty ?? <GenreTable tree={tree} nameOf={nameOf} handlers={handlers} isOpen={isOpen} onToggle={toggle} />)
+          )}
+        </Panel>
       ) : (
-        <ul className="border-t border-rule" aria-label="Genre tree">
-          {tree.map((node) => (
-            <GenreRow
-              key={node.id}
-              node={node}
-              canManage={canManage}
-              onEdit={(g) => setDialog({ mode: "edit", genre: g })}
-              onAddChild={(g) => setDialog({ mode: "create", parentId: g.id })}
-              onConfirm={(kind, genre) => setConfirm({ kind, genre })}
-            />
-          ))}
-        </ul>
+        <>
+          <div className="mb-6 sm:w-80">{searchBox}</div>
+          {debounced ? <MemberSearchResults query={search} term={debounced} /> : (loadingOrEmpty ?? <GenreDirectory tree={tree} />)}
+        </>
       )}
 
       {canManage && (
@@ -117,154 +162,250 @@ export function Genres() {
   );
 }
 
-function SearchResults({ query, term }: { query: UseQueryResult<GenreResponse[]>; term: string }) {
-  if (query.isPending) return <Skeleton className="h-40" />;
-  if (query.isError) return <p className="text-sm text-danger">{errorMessage(query.error)}</p>;
-  if (!query.data?.length) return <EmptyState title={`No genres match "${term}"`} description="Try part of the name or code." />;
-  return (
-    <ul className="divide-y divide-rule border-y border-rule">
-      {query.data.map((g) => (
-        <li key={g.id}>
-          <Link href={`/books?genreId=${g.id}`} className="flex items-center justify-between gap-4 py-4 hover:text-accent">
-            <span className="min-w-0 wrap-break-word">
-              <span className="font-display text-3xl leading-tight">{g.name}</span>
-              <span className="ml-4 text-sm text-muted tnum">{g.code}</span>
-            </span>
-            {!g.active && <Badge>Inactive</Badge>}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-interface RowProps {
-  node: GenreNode;
-  canManage: boolean;
+interface Handlers {
   onEdit: (g: GenreResponse) => void;
   onAddChild: (g: GenreResponse) => void;
   onConfirm: (kind: "deactivate" | "delete", g: GenreResponse) => void;
 }
 
-function GenreRow({ node, canManage, onEdit, onAddChild, onConfirm }: RowProps) {
-  const [open, setOpen] = useState(node.depth === 0);
-  const hasChildren = node.children.length > 0;
+const nameLink = "underline-offset-2 transition-colors hover:text-accent hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center";
+
+function statusBadge(g: GenreResponse) {
+  return g.active ? <Badge tone="ok">Active</Badge> : <Badge>Inactive</Badge>;
+}
+
+/* ---------------- Staff: the tree as table rows ---------------- */
+
+function GenreTable({
+  tree,
+  nameOf,
+  handlers,
+  isOpen,
+  onToggle,
+}: {
+  tree: GenreNode[];
+  nameOf: Map<number, string>;
+  handlers: Handlers;
+  isOpen: (n: GenreNode) => boolean;
+  onToggle: (n: GenreNode) => void;
+}) {
+  const visible: GenreNode[] = [];
+  const walk = (list: GenreNode[]) => {
+    for (const n of list) {
+      visible.push(n);
+      if (n.children.length > 0 && isOpen(n)) walk(n.children);
+    }
+  };
+  walk(tree);
+
+  const columns: Column<GenreNode>[] = [
+    {
+      key: "name",
+      header: "Name",
+      cell: (n) => {
+        const hasChildren = n.children.length > 0;
+        const open = isOpen(n);
+        return (
+          // 20px a level on phones, 24px from sm, so deep branches keep room for their names.
+          <div className="flex min-w-0 items-center gap-1.5 pl-[calc(var(--depth)*1.25rem)] sm:pl-[calc(var(--depth)*1.5rem)]" style={{ "--depth": n.depth } as React.CSSProperties}>
+            {hasChildren ? (
+              <button
+                type="button"
+                onClick={() => onToggle(n)}
+                aria-expanded={open}
+                aria-label={open ? `Collapse ${n.name}` : `Expand ${n.name}`}
+                className="relative inline-flex size-6 shrink-0 items-center justify-center rounded text-muted transition-colors hover:bg-rule/70 hover:text-ink pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5"
+              >
+                <ChevronRight className={cn("size-4", open && "rotate-90")} />
+              </button>
+            ) : (
+              <span className="size-6 shrink-0" aria-hidden="true" />
+            )}
+            <TwoLine
+              className={cn("max-w-[24rem]", !n.active && "opacity-60")}
+              primary={
+                <Link href={`/books?genreId=${n.id}`} className={nameLink}>
+                  {n.name}
+                </Link>
+              }
+              secondary={n.description || undefined}
+            />
+          </div>
+        );
+      },
+    },
+    { key: "code", header: "Code", cell: (n) => <span className="font-mono text-[0.8125rem] text-muted">{n.code}</span> },
+    {
+      key: "parent",
+      header: "Parent",
+      className: "whitespace-nowrap",
+      cell: (n) => (n.parentGenreId != null && nameOf.get(n.parentGenreId)) || <span className="text-muted">—</span>,
+    },
+    { key: "children", header: "Sub-genres", align: "right", className: "w-28", cell: (n) => (n.children.length > 0 ? n.children.length : <span className="text-muted">0</span>) },
+    { key: "order", header: <span title="Display order">Order</span>, align: "right", className: "w-20", cell: (n) => n.displayOrder },
+    { key: "status", header: "Status", className: "w-28", cell: statusBadge },
+  ];
+
+  return <Table rows={visible} columns={columns} caption="Genre tree" minWidth="min-w-[820px]" actions={(n) => <GenreActions genre={n} {...handlers} />} />;
+}
+
+function StaffSearchResults({
+  query,
+  term,
+  nameOf,
+  handlers,
+}: {
+  query: UseQueryResult<GenreResponse[]>;
+  term: string;
+  nameOf: Map<number, string>;
+  handlers: Handlers;
+}) {
+  if (query.isPending) return <Skeleton className="m-4 h-32 sm:m-5" />;
+  if (query.isError) return <p className="px-4 py-6 text-sm text-danger sm:px-5">{errorMessage(query.error)}</p>;
+  if (!query.data?.length) return <EmptyState className="m-4 border-0" title={`No genres match "${term}"`} description="Try part of the name or code." />;
+  const columns: Column<GenreResponse>[] = [
+    {
+      key: "name",
+      header: "Name",
+      cell: (g) => (
+        <TwoLine
+          className="max-w-[24rem]"
+          primary={
+            <Link href={`/books?genreId=${g.id}`} className={nameLink}>
+              {g.name}
+            </Link>
+          }
+          secondary={g.description || undefined}
+        />
+      ),
+    },
+    { key: "code", header: "Code", cell: (g) => <span className="font-mono text-[0.8125rem] text-muted">{g.code}</span> },
+    { key: "parent", header: "Parent", className: "whitespace-nowrap", cell: (g) => (g.parentGenreId != null && nameOf.get(g.parentGenreId)) || <span className="text-muted">—</span> },
+    { key: "order", header: <span title="Display order">Order</span>, align: "right", className: "w-20", cell: (g) => g.displayOrder },
+    { key: "status", header: "Status", className: "w-28", cell: statusBadge },
+  ];
+  return <Table rows={query.data} columns={columns} caption={`Genres matching ${term}`} minWidth="min-w-[720px]" actions={(g) => <GenreActions genre={g} {...handlers} />} />;
+}
+
+function GenreActions({ genre, onEdit, onAddChild, onConfirm }: Handlers & { genre: GenreResponse }) {
   const queryClient = useQueryClient();
 
   const restore = useMutation({
     mutationFn: () =>
-      genresApi.update(node.id, {
-        code: node.code,
-        name: node.name,
-        description: node.description,
-        displayOrder: node.displayOrder,
+      genresApi.update(genre.id, {
+        code: genre.code,
+        name: genre.name,
+        description: genre.description,
+        displayOrder: genre.displayOrder,
         active: true,
-        parentGenreId: node.parentGenreId,
+        parentGenreId: genre.parentGenreId,
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.genres });
       void queryClient.invalidateQueries({ queryKey: queryKeys.stats });
-      toast.success(`${node.name} is active again`);
+      toast.success(`${genre.name} is active again`);
     },
     onError: (err) => toast.error(errorMessage(err)),
   });
 
   return (
-    <li className={cn(node.depth === 0 && "border-b border-rule")}>
-      {/* Indent is 14px a level on phones and 28px from sm, so deep branches keep room for their names. */}
-      <div
-        className={cn(
-          "group flex items-center gap-2.5 py-5 pl-[calc(var(--depth)*0.875rem)] sm:gap-4 sm:py-6 sm:pl-[calc(var(--depth)*2.25rem)]",
-          node.depth > 0 && "py-2 sm:py-2",
-        )}
-        style={{ "--depth": node.depth } as React.CSSProperties}
-      >
-        {hasChildren ? (
-          <button
-            type="button"
-            onClick={() => setOpen((o) => !o)}
-            aria-expanded={open}
-            aria-label={open ? `Collapse ${node.name}` : `Expand ${node.name}`}
-            className="relative inline-flex size-7 shrink-0 items-center justify-center rounded text-muted hover:bg-sunk hover:text-ink pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
+    <>
+      <Button variant="ghost" size="xs" onClick={() => onEdit(genre)} aria-label={`Edit ${genre.name}`}>
+        <Pencil className="size-3.5" /> Edit
+      </Button>
+      <Dropdown.Root>
+        <Dropdown.Trigger
+          className="inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-rule/70 hover:text-ink data-[state=open]:bg-rule/70 data-[state=open]:text-ink pointer-coarse:size-10"
+          aria-label={`Actions for ${genre.name}`}
+        >
+          <MoreHorizontal className="size-4" />
+        </Dropdown.Trigger>
+        <Dropdown.Portal>
+          <Dropdown.Content
+            align="end"
+            sideOffset={6}
+            collisionPadding={12}
+            className="z-50 min-w-52 max-w-[calc(100vw-1.5rem)] origin-(--radix-dropdown-menu-content-transform-origin) rounded-lg border border-rule bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
           >
-            <ChevronRight className={cn("size-4 transition-transform duration-200", open && "rotate-90")} />
-          </button>
-        ) : (
-          <span className="size-7 shrink-0" aria-hidden="true">
-            {node.depth > 0 && <span className="ml-3 block h-full w-px bg-rule" />}
-          </span>
-        )}
-
-        <div className={cn("min-w-0 flex-1", !node.active && "opacity-60")}>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <Link
-              href={`/books?genreId=${node.id}`}
-              className={cn("tap min-w-0 font-display text-ink wrap-break-word hover:text-accent", "transition-colors", node.depth === 0 ? "text-[2rem] leading-none sm:text-5xl" : "text-[1.375rem] leading-tight sm:text-2xl")}
-            >
-              {node.name}
-            </Link>
-            {canManage && <span className="min-w-0 text-xs text-muted tnum wrap-anywhere">{node.code}</span>}
-            {!node.active && <Badge>Inactive</Badge>}
-            {hasChildren && (
-              <span className="text-sm text-muted">
-                {node.children.length} sub-genre{node.children.length === 1 ? "" : "s"}
-              </span>
+            <MenuItem icon={Pencil} onSelect={() => onEdit(genre)}>Edit</MenuItem>
+            <MenuItem icon={Plus} onSelect={() => onAddChild(genre)}>Add sub-genre</MenuItem>
+            {genre.active ? (
+              <MenuItem icon={ArchiveX} onSelect={() => onConfirm("deactivate", genre)}>Deactivate</MenuItem>
+            ) : (
+              <MenuItem icon={ArchiveRestore} onSelect={() => restore.mutate()}>Reactivate</MenuItem>
             )}
-          </div>
-          {node.description && node.depth === 0 && <p className="mt-2 max-w-[70ch] text-muted line-clamp-2">{node.description}</p>}
-        </div>
+            <Dropdown.Separator className="my-1 h-px bg-rule" />
+            <MenuItem icon={Trash2} danger onSelect={() => onConfirm("delete", genre)}>Delete permanently</MenuItem>
+          </Dropdown.Content>
+        </Dropdown.Portal>
+      </Dropdown.Root>
+    </>
+  );
+}
 
-        {canManage && (
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="mr-2 hidden text-xs text-muted tnum sm:inline" title="Display order">
-              #{node.displayOrder}
-            </span>
-            <Dropdown.Root>
-              <Dropdown.Trigger
-                className="inline-flex size-9 items-center justify-center rounded-md text-muted hover:bg-sunk hover:text-ink data-[state=open]:bg-sunk pointer-coarse:size-11"
-                aria-label={`Actions for ${node.name}`}
-              >
-                <MoreHorizontal className="size-4" />
-              </Dropdown.Trigger>
-              <Dropdown.Portal>
-                <Dropdown.Content
-                  align="end"
-                  sideOffset={6}
-                  collisionPadding={12}
-                  className="z-50 min-w-52 max-w-[calc(100vw-1.5rem)] origin-(--radix-dropdown-menu-content-transform-origin) border border-rule-strong bg-surface p-1 shadow-pop data-[state=open]:animate-menu-in data-[state=closed]:animate-menu-out"
-                >
-                  <MenuItem icon={Pencil} onSelect={() => onEdit(node)}>Edit</MenuItem>
-                  <MenuItem icon={Plus} onSelect={() => onAddChild(node)}>Add sub-genre</MenuItem>
-                  {node.active ? (
-                    <MenuItem icon={ArchiveX} onSelect={() => onConfirm("deactivate", node)}>Deactivate</MenuItem>
-                  ) : (
-                    <MenuItem icon={ArchiveRestore} onSelect={() => restore.mutate()}>Reactivate</MenuItem>
-                  )}
-                  <Dropdown.Separator className="my-1 h-px bg-rule" />
-                  <MenuItem icon={Trash2} danger onSelect={() => onConfirm("delete", node)}>Delete permanently</MenuItem>
-                </Dropdown.Content>
-              </Dropdown.Portal>
-            </Dropdown.Root>
-          </div>
-        )}
-      </div>
+/* ---------------- Members: a directory of subjects ---------------- */
 
-      <AnimatePresence initial={false}>
-        {hasChildren && open && (
-          <motion.ul
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-            className="overflow-hidden pb-4"
-          >
-            {node.children.map((c) => (
-              <GenreRow key={c.id} node={c} canManage={canManage} onEdit={onEdit} onAddChild={onAddChild} onConfirm={onConfirm} />
-            ))}
-          </motion.ul>
-        )}
-      </AnimatePresence>
-    </li>
+function GenreDirectory({ tree }: { tree: GenreNode[] }) {
+  return (
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Genre tree">
+      {tree.map((node, i) => {
+        const subs = flattenTree(node.children);
+        return (
+          <li key={node.id} className="animate-rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+            <Panel className="flex h-full flex-col p-4 sm:p-5">
+              <h2 className="text-base font-semibold text-ink wrap-break-word">
+                <Link href={`/books?genreId=${node.id}`} className="tap transition-colors hover:text-accent">
+                  {node.name}
+                </Link>
+              </h2>
+              {node.description && <p className="mt-1 text-sm leading-6 text-muted line-clamp-2">{node.description}</p>}
+              {subs.length > 0 && (
+                <ul className="mt-4 flex flex-wrap gap-1.5 border-t border-rule pt-4" aria-label={`Sub-genres of ${node.name}`}>
+                  {subs.map((c) => (
+                    <li key={c.id}>
+                      <Link
+                        href={`/books?genreId=${c.id}`}
+                        className="relative inline-flex min-h-7 items-center rounded-full border border-rule-strong px-2.5 text-[0.8125rem] text-ink-soft transition-colors hover:border-accent hover:text-accent pointer-coarse:min-h-10 pointer-coarse:px-3.5 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.5"
+                      >
+                        {c.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-auto pt-4">
+                <Link href={`/books?genreId=${node.id}`} className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-accent hover:underline pointer-coarse:min-h-11">
+                  Browse books <ChevronRight className="size-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </Panel>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function MemberSearchResults({ query, term }: { query: UseQueryResult<GenreResponse[]>; term: string }) {
+  if (query.isPending) return <Skeleton className="h-40 rounded-lg" />;
+  if (query.isError) return <p className="text-sm text-danger">{errorMessage(query.error)}</p>;
+  if (!query.data?.length) return <EmptyState title={`No genres match "${term}"`} description="Try part of the name or code." />;
+  return (
+    <Panel className="overflow-hidden">
+      <ul className="divide-y divide-rule">
+        {query.data.map((g) => (
+          <li key={g.id}>
+            <Link href={`/books?genreId=${g.id}`} className="group flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:bg-sunk/50 sm:px-5">
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-ink wrap-break-word group-hover:text-accent">{g.name}</span>
+                {g.description && <span className="block truncate text-[0.8125rem] text-muted">{g.description}</span>}
+              </span>
+              <span className="shrink-0 font-mono text-xs text-muted">{g.code}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }
 

@@ -81,22 +81,22 @@ function CheckoutForm({ userId, warning, onDone }: { userId: number; warning?: s
   return (
     <form
       noValidate
-      className="space-y-6"
+      className="space-y-5"
       onSubmit={(e) => {
         setNeedsBook(book === null);
         void handleSubmit((v) => book && save.mutate({ ...v, book }))(e);
       }}
     >
       <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
-      {warning && !save.error && <p className="border-l-2 border-warn pl-3.5 text-sm leading-relaxed text-ink-soft">{warning}</p>}
+      {warning && !save.error && <p className="rounded-md border border-warn/25 bg-warn-soft px-3.5 py-2.5 text-sm leading-6 text-ink-soft">{warning}</p>}
 
       {book ? (
         <div>
-          <p className="text-sm font-medium text-ink-soft">Book</p>
-          <div className="mt-1.5 flex items-center justify-between gap-4 border-y border-rule py-3">
-            <div className="min-w-0">
-              <p className="font-display text-xl leading-snug text-ink wrap-break-word">{book.title}</p>
-              <p className="truncate text-sm text-muted">{book.author}</p>
+          <p className="text-[0.8125rem] font-medium text-ink-soft">Book</p>
+          <div className="mt-1.5 flex items-center justify-between gap-4 rounded-lg border border-rule bg-sunk/60 px-3.5 py-2.5">
+            <div className="min-w-0 text-sm">
+              <p className="font-medium text-ink wrap-break-word">{book.title}</p>
+              <p className="truncate text-[0.8125rem] text-muted">{book.author}</p>
             </div>
             <Button
               size="sm"
@@ -131,7 +131,7 @@ function CheckoutForm({ userId, warning, onDone }: { userId: number; warning?: s
       <Field label="Notes" optional error={formState.errors.notes?.message}>
         <Textarea rows={2} className="min-h-20" {...register("notes")} />
       </Field>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
         <Button variant="secondary" onClick={onDone}>
           Cancel
         </Button>
@@ -169,18 +169,18 @@ function BookPicker({ onPick, error }: { onPick: (book: BookResponse) => void; e
       </Field>
       <div
         aria-live="polite"
-        className={cn("mt-2 max-h-56 overflow-y-auto border-b border-rule transition-opacity", result.isPlaceholderData && "opacity-50")}
+        className={cn("mt-2 max-h-56 overflow-y-auto overscroll-contain rounded-lg border border-rule transition-opacity", result.isPlaceholderData && "opacity-50")}
       >
         {result.isPending ? (
-          <div className="space-y-2 py-2" role="status" aria-label="Loading books">
-            <div className="skeleton h-12" />
-            <div className="skeleton h-12" />
-            <div className="skeleton h-12" />
+          <div className="space-y-2 p-2" role="status" aria-label="Loading books">
+            <div className="skeleton h-10 rounded" />
+            <div className="skeleton h-10 rounded" />
+            <div className="skeleton h-10 rounded" />
           </div>
         ) : result.isError ? (
-          <p className="py-3 text-sm text-danger">{errorMessage(result.error)}</p>
+          <p className="px-3 py-3 text-sm text-danger">{errorMessage(result.error)}</p>
         ) : result.data.content.length === 0 ? (
-          <p className="py-3 text-sm text-muted">No books match “{searchTerm}”.</p>
+          <p className="px-3 py-3 text-sm text-muted">No books match “{searchTerm}”.</p>
         ) : (
           <ul className="divide-y divide-rule">
             {result.data.content.map((b) => {
@@ -191,13 +191,13 @@ function BookPicker({ onPick, error }: { onPick: (book: BookResponse) => void; e
                     type="button"
                     disabled={out}
                     onClick={() => onPick(b)}
-                    className="flex min-h-11 w-full items-center justify-between gap-4 px-2 py-2.5 text-left transition-colors hover:bg-sunk focus-visible:-outline-offset-2 disabled:opacity-50 disabled:hover:bg-transparent"
+                    className="flex min-h-11 w-full items-center justify-between gap-4 px-3 py-2 text-left text-sm transition-colors hover:bg-sunk focus-visible:-outline-offset-2 disabled:opacity-50 disabled:hover:bg-transparent"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate text-ink">{b.title}</span>
-                      <span className="block truncate text-sm text-muted">{b.author}</span>
+                      <span className="block truncate font-medium text-ink">{b.title}</span>
+                      <span className="block truncate text-[0.8125rem] text-muted">{b.author}</span>
                     </span>
-                    <span className="shrink-0 text-sm text-muted tnum">{out ? "All out" : `${b.availableCopies} in`}</span>
+                    <span className={cn("shrink-0 text-[0.8125rem] tnum", out ? "text-danger" : "text-muted")}>{out ? "All out" : `${b.availableCopies} in`}</span>
                   </button>
                 </li>
               );

@@ -24,7 +24,7 @@ export function SubscriptionState({ subscription: s }: { subscription: Subscript
           <PaymentBadge status={s.paymentStatus} />
         </span>
       )}
-      {s.cancelledAt && <span className="w-full text-xs text-muted">on {formatDate(s.cancelledAt)}</span>}
+      {s.cancelledAt && <span className="w-full text-[0.8125rem] leading-5 text-muted tnum">on {formatDate(s.cancelledAt)}</span>}
     </div>
   );
 }

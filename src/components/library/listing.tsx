@@ -11,29 +11,37 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/misc";
 import { Pagination } from "@/components/ui/pagination";
 
-/** A row of filter words with a gold underline that slides to the chosen one. */
+/** Tabs that filter a list. The chosen one is underlined in the accent colour. */
 export function FilterTabs<T extends string>({
   id,
   label,
   value,
   options,
   onChange,
+  className,
 }: {
   /** Unique per page: keys the sliding underline. */
   id: string;
   label: string;
   value: T;
-  options: ReadonlyArray<{ value: T; label: string }>;
+  options: ReadonlyArray<{ value: T; label: string; count?: number }>;
   onChange: (value: T) => void;
+  className?: string;
 }) {
   const strip = useRef<HTMLDivElement>(null);
-  /** On phones the words run off the edge: bring the chosen one to the middle. */
+  /** On phones the tabs run off the edge: bring the chosen one to the middle. */
   const centre = (word: HTMLElement) => {
     const el = strip.current;
     if (el) el.scrollTo({ left: word.offsetLeft - (el.clientWidth - word.clientWidth) / 2 });
   };
   return (
-    <motion.div ref={strip} layoutScroll role="group" aria-label={label} className="scroll-strip relative -mx-4 flex gap-7 overflow-x-auto border-b border-rule px-4 sm:mx-0 sm:px-0">
+    <motion.div
+      ref={strip}
+      layoutScroll
+      role="group"
+      aria-label={label}
+      className={cn("scroll-strip relative -mx-4 flex gap-1 overflow-x-auto border-b border-rule px-4 sm:mx-0 sm:px-0", className)}
+    >
       {options.map((o) => (
         <button
           key={o.value}
@@ -43,11 +51,17 @@ export function FilterTabs<T extends string>({
             centre(e.currentTarget);
             onChange(o.value);
           }}
-          className={cn("caps relative h-12 shrink-0 transition-colors duration-300", o.value === value ? "text-ink" : "text-muted hover:text-ink")}
+          className={cn(
+            "relative inline-flex h-10 shrink-0 items-center gap-2 px-3 text-sm font-medium transition-colors duration-150",
+            o.value === value ? "text-ink" : "text-muted hover:text-ink",
+          )}
         >
           {o.label}
+          {o.count !== undefined && (
+            <span className={cn("rounded-full px-1.5 text-xs leading-5 tnum", o.value === value ? "bg-accent-soft text-accent" : "bg-sunk text-muted")}>{o.count}</span>
+          )}
           {o.value === value && (
-            <motion.span layoutId={`tabs-${id}`} className="absolute inset-x-0 bottom-0 h-px bg-accent" transition={{ type: "spring", stiffness: 420, damping: 38 }} />
+            <motion.span layoutId={`tabs-${id}`} className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-accent" transition={{ type: "spring", stiffness: 520, damping: 42 }} />
           )}
         </button>
       ))}
@@ -114,7 +128,7 @@ export function Listing<T extends { id: number }>({
 
   return (
     <div ref={top} className={cn("transition-opacity duration-300", query.isPlaceholderData && "opacity-50")}>
-      {header && <div className="caps hidden border-b border-rule py-3 text-muted md:block">{header}</div>}
+      {header && <div className="eyebrow hidden border-b border-rule py-2.5 md:block">{header}</div>}
       <ul key={`${shown}:${data.page}`} className="divide-y divide-rule border-b border-rule">
         <AnimatePresence initial={false}>
           {data.content.map((item, i) => (

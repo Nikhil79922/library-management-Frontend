@@ -24,13 +24,30 @@ export function useMembersById(ids: number[]): Map<number, UserResponse> {
   return useQueries({ queries: [...new Set(ids)].map(memberQueryOptions), combine: byId });
 }
 
-export function MemberLink({ id, member, className }: { id: number; member: UserResponse | undefined; className?: string }) {
+/** A member's name leading to their record. Plain text that turns to a link colour on hover, as in a table. */
+export function MemberLink({
+  id,
+  member,
+  className,
+  truncate,
+}: {
+  id: number;
+  member: UserResponse | undefined;
+  className?: string;
+  /** Cut a long name short with an ellipsis instead of wrapping it. */
+  truncate?: boolean;
+}) {
+  const name = member?.fullName ?? `Member ${id}`;
   return (
     <Link
       href={`/desk/members/${id}`}
-      className={cn("group inline-flex min-w-0 max-w-full items-center text-ink-soft hover:text-ink pointer-coarse:min-h-11", className)}
+      title={truncate ? name : undefined}
+      className={cn(
+        "inline-flex min-w-0 max-w-full items-center text-ink-soft underline-offset-2 transition-colors hover:text-accent hover:underline pointer-coarse:min-h-11",
+        className,
+      )}
     >
-      <span className="draw-link min-w-0 wrap-break-word">{member?.fullName ?? `Member ${id}`}</span>
+      <span className={cn("min-w-0", truncate ? "truncate" : "wrap-break-word")}>{name}</span>
     </Link>
   );
 }

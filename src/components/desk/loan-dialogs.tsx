@@ -16,7 +16,7 @@ import { finesApi, loansApi } from "@/lib/api/endpoints";
 import type { BookCondition, BookLoan, BookResponse, ReturnLoanRequest } from "@/lib/api/types";
 import { applyFieldErrors, useFinePolicy } from "@/lib/hooks";
 import { queryKeys } from "@/lib/query-config";
-import { cn, formatMoney, plural } from "@/lib/utils";
+import { cn, dueLabel, formatDate, formatMoney, plural } from "@/lib/utils";
 import { MAX_FINE_REASON, MAX_NOTES } from "./money";
 
 const TITLE = { checkIn: "Check in", lost: "Report lost", found: "Mark found" } as const;
@@ -71,11 +71,49 @@ function notesProblem(notes: string, room: number) {
   return length > room ? `That’s ${plural(length - room, "character")} too long. There’s room for ${room}.` : null;
 }
 
+export type Figure = { label: string; value: React.ReactNode; strong?: boolean; tone?: "danger" };
+
+/** The figures a dialog is about: label and value rows, values lined up on the right, a total last. */
+export function Figures({ rows, className }: { rows: Array<Figure | false | null | undefined>; className?: string }) {
+  const shown = rows.filter((r): r is Figure => !!r);
+  if (shown.length === 0) return null;
+  return (
+    <dl className={cn("rounded-lg border border-rule bg-sunk/60 px-3.5 py-1 text-sm", className)}>
+      {shown.map((r) => (
+        <div key={r.label} className={cn("flex items-baseline justify-between gap-4 py-1.5", r.strong && "border-t border-rule pt-2")}>
+          <dt className={r.strong ? "font-medium text-ink" : "text-muted"}>{r.label}</dt>
+          <dd className={cn("text-right tnum", r.strong ? "font-semibold text-ink" : "text-ink-soft", r.tone === "danger" && "text-danger")}>{r.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** When the book was due and, while it's out, how late it is and what that costs so far. `total` makes the fine the last, bold line. */
+function loanFigures(loan: BookLoan, total: boolean): Figure[] {
+  const late = loan.overdue || loan.estimatedFine > 0;
+  return [
+    { label: "Checked out", value: formatDate(loan.checkoutDate) },
+    {
+      label: "Due",
+      value: (
+        <>
+          {formatDate(loan.dueDate)}
+          <span className={cn("ml-2 text-[0.8125rem]", late ? "text-danger" : "text-muted")}>{dueLabel(loan.dueDate)}</span>
+        </>
+      ),
+    },
+    ...(loan.estimatedFine > 0 ? [{ label: "Late fine", value: formatMoney(loan.estimatedFine), strong: total, tone: "danger" as const }] : []),
+  ];
+}
+
+const notice = "rounded-md border px-3.5 py-2.5 text-sm leading-6 text-ink-soft";
+
 function LateNotice({ loan }: { loan: BookLoan }) {
   const policy = useFinePolicy();
   if (!(loan.estimatedFine > 0)) return null;
   return (
-    <p className="border-l-2 border-danger pl-3.5 text-sm leading-relaxed text-ink-soft">
+    <p className={cn(notice, "border-danger/25 bg-danger-soft")}>
       This book is overdue, so a late fine of <strong className="font-medium text-ink tnum">{formatMoney(loan.estimatedFine)}</strong> is added
       automatically. That’s {formatMoney(policy.finePerDay)} for each day started, up to {formatMoney(policy.maxOverdueFine)}.
     </p>
@@ -146,14 +184,17 @@ function ConditionFields({
   return (
     <>
       <fieldset>
-        <legend className="text-sm font-medium text-ink-soft">Condition</legend>
-        <div className="mt-1.5 divide-y divide-rule border-y border-rule">
+        <legend className="text-[0.8125rem] font-medium text-ink-soft">Condition</legend>
+        <div className="mt-1.5 divide-y divide-rule overflow-hidden rounded-lg border border-rule">
           {(["GOOD", "DAMAGED"] as const).map((value) => (
-            <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
-              <input type="radio" value={value} className="mt-1 size-4 shrink-0 accent-accent" {...register("condition")} />
-              <span>
-                <span className={cn("block", condition === value ? "text-ink" : "text-ink-soft")}>{value === "GOOD" ? "Good" : "Damaged"}</span>
-                <span className="block text-sm text-muted">{hints[value]}</span>
+            <label
+              key={value}
+              className={cn("flex min-h-11 cursor-pointer items-start gap-3 px-3.5 py-2.5 transition-colors", condition === value ? "bg-accent-soft/50" : "hover:bg-sunk/60")}
+            >
+              <input type="radio" value={value} className="mt-0.5 size-4 shrink-0 accent-accent" {...register("condition")} />
+              <span className="text-sm">
+                <span className={cn("block font-medium", condition === value ? "text-ink" : "text-ink-soft")}>{value === "GOOD" ? "Good" : "Damaged"}</span>
+                <span className="block text-[0.8125rem] text-muted">{hints[value]}</span>
               </span>
             </label>
           ))}
@@ -201,8 +242,9 @@ function CheckInForm({ loan, book, onDone }: { loan: BookLoan; book: BookRespons
   const shownOnField = Object.keys(form.formState.errors).length > 0;
 
   return (
-    <form noValidate className="space-y-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="space-y-5" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
       <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
+      <Figures rows={loanFigures(loan, true)} />
       <LateNotice loan={loan} />
       <ConditionFields
         form={form}
@@ -242,8 +284,17 @@ function FoundForm({ loan, book, onDone }: { loan: BookLoan; book: BookResponse 
   const shownOnField = Object.keys(form.formState.errors).length > 0;
 
   return (
-    <form noValidate className="space-y-6" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="space-y-5" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
       <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
+      {charge && (
+        <Figures
+          rows={[
+            { label: "Replacement charge", value: formatMoney(charge.amount) },
+            paid > 0 && { label: "Paid towards it", value: formatMoney(paid) },
+            { label: "Still owed", value: formatMoney(owed), strong: true },
+          ]}
+        />
+      )}
       {fines.isError && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-danger">What they were charged couldn’t load. {errorMessage(fines.error)}</p>
@@ -253,12 +304,12 @@ function FoundForm({ loan, book, onDone }: { loan: BookLoan; book: BookResponse 
         </div>
       )}
       {payingNow && (
-        <p className="border-l-2 border-danger pl-3.5 text-sm leading-relaxed text-ink-soft">
+        <p className={cn(notice, "border-warn/25 bg-warn-soft")}>
           They’re paying the replacement charge online. Mark the book found once that payment finishes or runs out.
         </p>
       )}
       {!payingNow && (owed > 0 || late) && (
-        <p className="text-sm leading-relaxed text-ink-soft">
+        <p className="text-sm leading-6 text-ink-soft">
           {owed > 0 && `The ${formatMoney(owed)} they owe for a replacement is waived. `}
           {late && "The fine for keeping it past its due date stays."}
         </p>
@@ -316,9 +367,10 @@ function ReportLostForm({ loan, book, onDone }: { loan: BookLoan; book: BookResp
   const shownOnField = Object.keys(formState.errors).length > 0;
 
   return (
-    <form noValidate className="space-y-6" onSubmit={handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="space-y-5" onSubmit={handleSubmit((v) => save.mutate(v))}>
       <FormError message={save.error && !shownOnField ? errorMessage(save.error) : null} />
-      <p className="text-sm leading-relaxed text-ink-soft">
+      <Figures rows={[...loanFigures(loan, false), book && { label: "Book price", value: formatMoney(Number(book.price)) }]} />
+      <p className="text-sm leading-6 text-ink-soft">
         The loan closes, the copy comes off the book’s total, and the member can’t borrow or renew until the fine is settled. If the book turns
         up later, mark it found.
       </p>

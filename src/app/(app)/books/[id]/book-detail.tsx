@@ -11,20 +11,19 @@ import { ApiError, errorMessage } from "@/lib/api/client";
 import type { BookResponse } from "@/lib/api/types";
 import { queryKeys, useBook } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
-import { cn, formatDate, formatNumber, formatPrice } from "@/lib/utils";
+import { cn, formatDate, formatNumber, formatPrice, formatYear } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Badge, EmptyState, Lines } from "@/components/ui/misc";
+import { Badge, EmptyState, Panel, PanelHeader } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/spinner";
 import { BookCover } from "@/components/book/book-cover";
-import { CopiesMeter } from "@/components/book/book-bits";
+import { BookStatusBadge, CopiesMeter } from "@/components/book/book-bits";
 import { CoverTarget } from "@/components/motion/cover-morph";
 import { Borrow } from "@/components/member/borrow";
-import { Ledger } from "@/components/member/section";
 
 /** Small back link; on touch screens padding (offset by margins) gives it a 44px tap area. */
 export const backLink =
-  "mb-8 inline-flex max-w-full items-center gap-1 text-sm text-muted hover:text-ink pointer-coarse:-mt-3 pointer-coarse:mb-5 pointer-coarse:py-3";
+  "mb-5 inline-flex max-w-full items-center gap-1 text-sm text-muted transition-colors hover:text-ink pointer-coarse:-mt-3 pointer-coarse:mb-2 pointer-coarse:py-3";
 
 export function useBookId() {
   const params = useParams<{ id: string }>();
@@ -32,17 +31,19 @@ export function useBookId() {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-const detailGrid = "grid gap-y-10 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-x-12 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-x-20 xl:grid-cols-[26rem_minmax(0,1fr)] xl:gap-x-28";
+const detailGrid = "grid gap-y-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-x-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-10 xl:grid-cols-[18rem_minmax(0,1fr)]";
 
 export function BookDetailSkeleton() {
   return (
-    <div className={detailGrid}>
-      <Skeleton className="aspect-[2/3] w-52 sm:w-64 md:w-full" />
-      <div className="space-y-5">
-        <Skeleton className="h-20 w-4/5" />
-        <Skeleton className="h-20 w-1/2" />
-        <Skeleton className="h-6 w-1/3" />
-        <Skeleton className="mt-12 h-32 w-full" />
+    <div className={cn(detailGrid, "pt-10")}>
+      <Skeleton className="aspect-[2/3] w-40 sm:w-48 md:w-full" />
+      <div className="min-w-0 space-y-6">
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-3/5" />
+          <Skeleton className="h-5 w-1/3" />
+        </div>
+        <Skeleton className="h-28 w-full rounded-lg" />
+        <Skeleton className="h-48 w-full rounded-lg" />
       </div>
     </div>
   );
@@ -76,16 +77,39 @@ export function BookDetail() {
   return <BookView book={book.data} />;
 }
 
-/** Titles are set as large as their length allows. */
-function titleSize(title: string) {
-  if (title.length <= 16) return "text-[clamp(3rem,8.5vw,8rem)]";
-  if (title.length <= 38) return "text-[clamp(2.75rem,6.5vw,6rem)]";
-  return "text-[clamp(2.25rem,4.5vw,4.25rem)]";
-}
-
 function BookView({ book }: { book: BookResponse }) {
   const { canManage } = useSession();
   const out = book.totalCopies - book.availableCopies;
+  const year = formatYear(book.publishedDate);
+
+  const about = (
+    <Panel>
+      <PanelHeader id="about-heading" title="About this book" />
+      <p className="max-w-[72ch] whitespace-pre-line px-4 py-4 text-[0.9375rem] leading-7 text-ink-soft wrap-break-word sm:px-5">
+        {book.description}
+      </p>
+    </Panel>
+  );
+
+  const record = (
+    <Panel>
+      <PanelHeader id="record-heading" title="Catalogue record" />
+      <Facts
+        rows={[
+          ["ISBN", <span key="isbn" className="font-mono text-[0.8125rem]">{book.isbn}</span>],
+          ["Genre", <Link key="genre" href={`/books?genreId=${book.genreId}`} className="tap text-accent hover:underline">{book.genreName}</Link>],
+          ["Publisher", book.publisher || "—"],
+          ["Published", formatDate(book.publishedDate)],
+          ["Language", book.language],
+          ["Pages", formatNumber(book.pages)],
+          ["Price", formatPrice(book.price)],
+          ["Copies", `${formatNumber(book.availableCopies)} available of ${formatNumber(book.totalCopies)}`],
+          ["Added", formatDate(book.createdAt)],
+          ["Updated", formatDate(book.updatedAt)],
+        ]}
+      />
+    </Panel>
+  );
 
   return (
     <article>
@@ -94,8 +118,8 @@ function BookView({ book }: { book: BookResponse }) {
       </Link>
 
       <div className={detailGrid}>
-        <div className="w-52 sm:w-64 md:w-full">
-          <div className="md:sticky md:top-[calc(var(--header)+2.5rem)]">
+        <div className="w-40 sm:w-48 md:w-full">
+          <div className="md:sticky md:top-[calc(var(--header)+1.5rem)]">
             <CoverTarget bookId={book.id}>
               <BookCover
                 title={book.title}
@@ -110,83 +134,100 @@ function BookView({ book }: { book: BookResponse }) {
           </div>
         </div>
 
-        <div className="min-w-0">
-          {!book.active && (
-            <Badge tone="neutral" className="mb-5">
-              Withdrawn from the catalogue
-            </Badge>
-          )}
-          <h1 className={cn("font-display leading-[0.95] text-ink text-balance wrap-break-word", titleSize(book.title))}>
-            <Lines lines={[book.title]} />
-          </h1>
-          <p className="mt-6 animate-rise text-lg text-muted wrap-break-word [animation-delay:220ms] sm:text-xl">
-            <Link href={`/books?author=${encodeURIComponent(book.author)}`} className="draw-link py-2.5 text-ink hover:text-accent">
-              {book.author}
-            </Link>
-            <span className="mr-2">, filed under</span>
-            <Link href={`/books?genreId=${book.genreId}`} className="draw-link py-2.5 text-ink hover:text-accent">
-              {book.genreName}
-            </Link>
-          </p>
-
-          <section className="mt-10 border-y border-rule py-7 sm:mt-14" aria-labelledby="availability-heading">
-            <h2 id="availability-heading" className="sr-only">
-              Availability
-            </h2>
-            <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
-              <p className="text-muted">
-                <span className="mr-2 font-display text-3xl leading-none text-ink tnum">
-                  {book.availableCopies} of {book.totalCopies}
-                </span>
-                {book.totalCopies === 1 ? "copy" : "copies"} on the shelf{out > 0 ? `, ${out} out` : ""}
-              </p>
-              <CopiesMeter available={book.availableCopies} total={book.totalCopies} className="max-w-[16rem]" />
-            </div>
-            {!canManage && (
-              <div className="mt-6">
-                <Borrow book={book} />
-              </div>
+        <div className="min-w-0 space-y-5">
+          <header className="animate-rise [animation-duration:450ms]">
+            {!book.active && (
+              <Badge tone="neutral" className="mb-3">
+                Withdrawn from the catalogue
+              </Badge>
             )}
-          </section>
-
-          <section aria-labelledby="about-heading" className="mt-12 sm:mt-16">
-            <h2 id="about-heading" className="sr-only">
-              About this book
-            </h2>
-            <p className="max-w-[62ch] whitespace-pre-line font-display text-[1.375rem] leading-[1.5] tracking-normal text-ink-soft wrap-break-word sm:text-[1.5rem]">
-              {book.description}
+            <h1 className="text-2xl font-semibold tracking-tight text-ink text-balance wrap-break-word sm:text-3xl sm:leading-10">{book.title}</h1>
+            <p className="mt-1.5 text-[0.9375rem] text-muted wrap-break-word">
+              by{" "}
+              <Link href={`/books?author=${encodeURIComponent(book.author)}`} className="font-medium text-ink-soft underline-offset-4 hover:text-accent hover:underline">
+                {book.author}
+              </Link>
+              <span aria-hidden="true" className="mx-2 text-rule-strong">
+                ·
+              </span>
+              <Link href={`/books?genreId=${book.genreId}`} className="underline-offset-4 hover:text-accent hover:underline">
+                {book.genreName}
+              </Link>
+              {year && (
+                <>
+                  <span aria-hidden="true" className="mx-2 text-rule-strong">
+                    ·
+                  </span>
+                  <span className="tnum">{year}</span>
+                </>
+              )}
             </p>
-          </section>
+          </header>
 
-          <section aria-labelledby="record-heading" className="mt-14 sm:mt-20">
-            <h2 id="record-heading" className="font-display text-3xl leading-none text-ink">
-              Catalogue record
-            </h2>
-            <div className="mt-6 grid xl:grid-cols-2 xl:gap-x-14">
-              <Ledger
-                rows={[
-                  ["ISBN", book.isbn],
-                  ["Publisher", book.publisher || "—"],
-                  ["Published", formatDate(book.publishedDate)],
-                  ["Language", book.language],
-                ]}
-              />
-              <Ledger
-                className="max-xl:border-t-0"
-                rows={[
-                  ["Pages", formatNumber(book.pages)],
-                  ["Price", formatPrice(book.price)],
-                  ["Added", formatDate(book.createdAt)],
-                  ["Updated", formatDate(book.updatedAt)],
-                ]}
-              />
-            </div>
-          </section>
+          <Panel>
+            <section aria-labelledby="availability-heading" className="px-4 py-4 sm:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+                <div className="min-w-0">
+                  <h2 id="availability-heading" className="text-[0.8125rem] font-medium text-muted">
+                    Availability
+                  </h2>
+                  <p className="mt-0.5 text-sm text-muted">
+                    <span className="mr-1.5 text-xl font-semibold text-ink tnum">
+                      {book.availableCopies} of {book.totalCopies}
+                    </span>
+                    {book.totalCopies === 1 ? "copy" : "copies"} on the shelf{out > 0 ? `, ${out} out` : ""}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <CopiesMeter available={book.availableCopies} total={book.totalCopies} className="max-w-[14rem]" />
+                  <BookStatusBadge book={book} />
+                </div>
+              </div>
+              {!canManage && (
+                <div className="mt-4 border-t border-rule pt-4">
+                  <Borrow book={book} />
+                </div>
+              )}
+            </section>
+          </Panel>
 
-          {canManage && <StaffActions book={book} />}
+          {canManage ? (
+            <>
+              <StaffActions book={book} />
+              {record}
+              {about}
+            </>
+          ) : (
+            <>
+              {about}
+              {record}
+            </>
+          )}
         </div>
       </div>
     </article>
+  );
+}
+
+/** Label and value side by side, in two columns where there is room. */
+function Facts({ rows }: { rows: Array<[label: string, value: React.ReactNode]> }) {
+  return (
+    <dl className="grid sm:grid-cols-2">
+      {rows.map(([label, value], i) => (
+        <div
+          key={label}
+          className={cn(
+            "grid grid-cols-[6.5rem_minmax(0,1fr)] items-baseline gap-3 border-b border-rule px-4 py-2.5 text-sm sm:px-5",
+            i === rows.length - 1 && "border-b-0",
+            i === rows.length - 2 && rows.length % 2 === 0 && "sm:border-b-0",
+            i % 2 === 0 && "sm:border-r",
+          )}
+        >
+          <dt className="text-[0.8125rem] text-muted">{label}</dt>
+          <dd className="min-w-0 text-ink wrap-anywhere tnum">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -227,27 +268,34 @@ function StaffActions({ book }: { book: BookResponse }) {
   });
 
   return (
-    <section className="mt-14 sm:mt-20" aria-labelledby="staff-heading">
-      <h2 id="staff-heading" className="font-display text-3xl leading-none text-ink">
-        Manage this book
-      </h2>
-      <div className="mt-6 flex flex-wrap gap-2">
-        <ButtonLink href={`/books/${book.id}/edit`} variant="secondary">
-          <Pencil className="size-4" /> Edit details
-        </ButtonLink>
-        {book.active ? (
-          <Button variant="secondary" onClick={() => setConfirm("deactivate")}>
-            <ArchiveX className="size-4" /> Withdraw
+    <Panel>
+      <section aria-labelledby="staff-heading" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3.5 sm:px-5">
+        <div className="min-w-0">
+          <h2 id="staff-heading" className="text-[0.9375rem] font-semibold text-ink">
+            Manage this book
+          </h2>
+          <p className="text-[0.8125rem] text-muted">
+            {book.active ? "Members can find and borrow it." : "Hidden from members. Restore it to list it again."}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href={`/books/${book.id}/edit`} variant="secondary" size="sm">
+            <Pencil className="size-4" /> Edit details
+          </ButtonLink>
+          {book.active ? (
+            <Button variant="secondary" size="sm" onClick={() => setConfirm("deactivate")}>
+              <ArchiveX className="size-4" /> Withdraw
+            </Button>
+          ) : (
+            <Button variant="secondary" size="sm" loading={setActive.isPending} onClick={() => setActive.mutate(true)}>
+              <ArchiveRestore className="size-4" /> Restore
+            </Button>
+          )}
+          <Button variant="quiet-danger" size="sm" onClick={() => setConfirm("delete")}>
+            <Trash2 className="size-4" /> Delete permanently
           </Button>
-        ) : (
-          <Button variant="secondary" loading={setActive.isPending} onClick={() => setActive.mutate(true)}>
-            <ArchiveRestore className="size-4" /> Restore
-          </Button>
-        )}
-        <Button variant="quiet-danger" onClick={() => setConfirm("delete")}>
-          <Trash2 className="size-4" /> Delete permanently
-        </Button>
-      </div>
+        </div>
+      </section>
 
       <ConfirmDialog
         open={confirm === "deactivate"}
@@ -274,6 +322,6 @@ function StaffActions({ book }: { book: BookResponse }) {
         loading={remove.isPending}
         onConfirm={() => remove.mutate()}
       />
-    </section>
+    </Panel>
   );
 }
