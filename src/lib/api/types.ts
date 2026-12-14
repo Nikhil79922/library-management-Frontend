@@ -348,8 +348,11 @@ export interface PaymentOrder {
 
 export interface PaymentVerifyRequest {
   transactionId: string;
-  gatewayPaymentId: string;
-  verificationToken: string;
+  /** Razorpay only. Stripe's return carries just the Checkout Session ID. */
+  gatewayPaymentId?: string;
+  /** Razorpay only: the signature. */
+  verificationToken?: string;
+  /** Razorpay payment link ID, or Stripe Checkout Session ID. */
   gatewayReferenceId: string;
 }
 

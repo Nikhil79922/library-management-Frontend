@@ -1,6 +1,6 @@
 import { finesApi, subscriptionsApi } from "@/lib/api/endpoints";
 import { ApiError } from "@/lib/api/client";
-import type { Subscription } from "@/lib/api/types";
+import type { PaymentVerifyRequest, Subscription } from "@/lib/api/types";
 import type { PendingKind } from "@/lib/pending-payment";
 
 /** The active subscription, or null where the API answers 404. Always asks the server. */
@@ -39,4 +39,16 @@ export async function checkSettled(paymentId: number, expected: PendingKind | un
   }
   const subscription = await currentSubscription();
   return subscription?.valid ? { settled: true, kind: "membership", subscription } : { settled: false };
+}
+
+/**
+ * What POST /payments/verify needs, from the address Stripe sends the member back to: the Checkout Session ID,
+ * and the transaction ID (from the address, or the payment this browser started). Null when either is missing.
+ */
+export function stripeVerifyRequest(params: URLSearchParams, savedTransactionId?: string | null): PaymentVerifyRequest | null {
+  const gatewayReferenceId = params.get("session_id")?.trim();
+  const transactionId = params.get("transaction_id")?.trim() || savedTransactionId?.trim();
+  // Stripe swaps {CHECKOUT_SESSION_ID} for the real one; an address that still has the placeholder isn't from Stripe.
+  if (!gatewayReferenceId || gatewayReferenceId.includes("{") || !transactionId) return null;
+  return { transactionId, gatewayReferenceId };
 }

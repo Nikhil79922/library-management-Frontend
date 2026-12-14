@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { finesApi, subscriptionsApi } from "@/lib/api/endpoints";
 import type { Fine, FineHistory } from "@/lib/api/types";
-import { checkSettled } from "./settlement";
+import { checkSettled, stripeVerifyRequest } from "./settlement";
 
 const fine = (o: Partial<Fine>) => ({ id: 1, status: "PENDING", paymentId: 7, paymentStatus: "PENDING", ...o }) as Fine;
 const paid = (amount: number, paymentId = 7) => ({ paymentId, appliedAmount: amount });
@@ -48,5 +48,27 @@ describe("checkSettled, for fines", () => {
   it("isn’t settled by a payment that fell through", async () => {
     given([fine({ paymentStatus: "CANCELLED" })]);
     expect(await checkSettled(7, "fine")).toEqual({ settled: false });
+  });
+});
+
+describe("stripeVerifyRequest", () => {
+  const from = (q: string) => new URLSearchParams(q);
+
+  it("uses the session and transaction IDs Stripe sends back", () => {
+    expect(stripeVerifyRequest(from("session_id=cs_test_1&transaction_id=TXN-1"))).toEqual({ transactionId: "TXN-1", gatewayReferenceId: "cs_test_1" });
+  });
+  it("falls back to the transaction this browser started (links made before the address carried it)", () => {
+    expect(stripeVerifyRequest(from("session_id=cs_test_1"), "TXN-9")).toEqual({ transactionId: "TXN-9", gatewayReferenceId: "cs_test_1" });
+  });
+  it("prefers the address over what this browser saved", () => {
+    expect(stripeVerifyRequest(from("session_id=cs_1&transaction_id=TXN-1"), "TXN-OLD")?.transactionId).toBe("TXN-1");
+  });
+  it("can't verify without both", () => {
+    expect(stripeVerifyRequest(from("session_id=cs_test_1"))).toBeNull();
+    expect(stripeVerifyRequest(from("transaction_id=TXN-1"), "TXN-1")).toBeNull();
+    expect(stripeVerifyRequest(from(""), null)).toBeNull();
+  });
+  it("ignores an address that still has Stripe's placeholder", () => {
+    expect(stripeVerifyRequest(from("session_id={CHECKOUT_SESSION_ID}&transaction_id=TXN-1"))).toBeNull();
   });
 });
