@@ -2,25 +2,95 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check } from "lucide-react";
 import { plansApi } from "@/lib/api/endpoints";
+import type { SubscriptionPlan } from "@/lib/api/types";
 import { queryKeys } from "@/lib/query-config";
-import { cn, formatMoney, plural } from "@/lib/utils";
+import { cn, formatMoney, formatNumber } from "@/lib/utils";
+import { ButtonLink } from "@/components/ui/button";
 import { Badge } from "@/components/ui/misc";
 
-/** Live plans from the public endpoint, as pricing cards. If it can't be reached, the section says so and still leads to sign-up. */
+/** The plans anyone can join, straight from the public endpoint. Shared by the hero card and the price list (one request). */
+export function usePublicPlans() {
+  return useQuery({ queryKey: queryKeys.plans, queryFn: plansApi.available, staleTime: 5 * 60_000, retry: 1 });
+}
+
+/** One figure of a plan: the number large, what it counts beneath. */
+function Figure({ label, value, unit, soft }: { label: string; value: string; unit: string; soft?: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-col-reverse gap-1.5">
+      <dt className={cn("text-[0.8125rem] leading-5", soft ? "text-ink-soft" : "text-muted")}>
+        <span className="sr-only">{label}: </span>
+        {unit}
+      </dt>
+      <dd className="font-heading text-[1.75rem] font-medium leading-none tracking-[-0.01em] text-ink tnum sm:text-[2rem]">{value}</dd>
+    </div>
+  );
+}
+
+const row = "grid gap-6 px-5 py-7 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_12rem] lg:items-center lg:gap-10 lg:py-8";
+
+/**
+ * A plan as one line of the price list. The featured plan is bound in the library card's own green cloth with
+ * its brass edge, and stands a little proud of the list: the card is what that plan gets you.
+ */
+function PlanRow({ plan }: { plan: SubscriptionPlan }) {
+  const featured = plan.featured;
+  return (
+    <li
+      className={cn(
+        "reveal relative",
+        row,
+        featured ? "dark library-card--live z-10 -mx-2 rounded-xl text-ink sm:-mx-4 lg:py-10" : "border-t border-rule first:border-t-0 [[data-featured]+&]:border-t-0",
+      )}
+      data-featured={featured ? "" : undefined}
+    >
+      {featured && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-px bg-brass/60 sm:inset-x-8" />}
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h3 className={cn("font-heading font-semibold tracking-[-0.01em] text-ink", featured ? "text-[1.75rem]" : "text-2xl")}>{plan.name}</h3>
+          {plan.badgeText && <Badge tone="accent">{plan.badgeText}</Badge>}
+        </div>
+        {plan.description && <p className={cn("mt-1.5 max-w-[42ch] text-[0.9375rem] leading-6", featured ? "text-ink-soft" : "text-muted")}>{plan.description}</p>}
+      </div>
+      <dl className="grid grid-cols-3 gap-4 sm:gap-8">
+        <Figure soft={featured} label="Price" value={formatMoney(plan.price, plan.currency)} unit={`for ${plan.durationDays === 1 ? "1 day" : `${formatNumber(plan.durationDays)} days`}`} />
+        <Figure soft={featured} label="Books" value={formatNumber(plan.maxBooksAllowed)} unit={plan.maxBooksAllowed === 1 ? "book at a time" : "books at a time"} />
+        <Figure soft={featured} label="Loan length" value={formatNumber(plan.maxDaysPerBook)} unit={plan.maxDaysPerBook === 1 ? "day per book" : "days per book"} />
+      </dl>
+      <ButtonLink
+        href={`/register?plan=${encodeURIComponent(plan.planCode)}`}
+        variant={featured ? "primary" : "secondary"}
+        size="lg"
+        className="w-full lg:justify-self-end"
+      >
+        Choose {plan.name}
+      </ButtonLink>
+    </li>
+  );
+}
+
+/** Live plans as a price list. If they can't be reached, the section says so and still leads to sign-up. */
 export function LandingPlans() {
-  const plans = useQuery({ queryKey: queryKeys.plans, queryFn: plansApi.available, staleTime: 5 * 60_000, retry: 1 });
+  const plans = usePublicPlans();
 
   if (plans.isPending) {
     return (
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Loading plans">
+      <div role="status" aria-label="Loading plans" className="divide-y divide-rule overflow-hidden rounded-xl border border-rule bg-surface">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="rounded-lg border border-rule bg-surface p-6 shadow-card">
-            <div className="skeleton h-5 w-1/3 rounded" />
-            <div className="skeleton mt-3 h-4 w-3/4 rounded" />
-            <div className="skeleton mt-7 h-10 w-1/2 rounded" />
-            <div className="skeleton mt-7 h-4 w-2/3 rounded" />
+          <div key={i} className={row}>
+            <div>
+              <div className="skeleton h-6 w-28 rounded" />
+              <div className="skeleton mt-2.5 h-4 w-3/4 rounded" />
+            </div>
+            <div className="grid grid-cols-3 gap-4 sm:gap-8">
+              {[0, 1, 2].map((k) => (
+                <div key={k}>
+                  <div className="skeleton h-7 w-14 rounded" />
+                  <div className="skeleton mt-2 h-3.5 w-20 max-w-full rounded" />
+                </div>
+              ))}
+            </div>
+            <div className="skeleton h-11 rounded-md" />
           </div>
         ))}
       </div>
@@ -28,9 +98,9 @@ export function LandingPlans() {
   }
   if (plans.isError || plans.data.empty) {
     return (
-      <p className="rounded-lg border border-rule bg-surface px-6 py-8 text-[0.9375rem] leading-7 text-muted shadow-card">
+      <p className="rounded-xl border border-rule bg-surface px-6 py-8 text-[0.9375rem] leading-7 text-muted">
         {plans.isError ? "Plans can’t be shown right now." : "No plans are open at the moment."} You can still{" "}
-        <Link href="/register" className="font-medium text-accent underline-offset-4 hover:underline">
+        <Link href="/register" className="font-medium text-accent underline underline-offset-4 hover:text-accent-hover">
           create an account
         </Link>{" "}
         and choose one later.
@@ -39,45 +109,10 @@ export function LandingPlans() {
   }
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {plans.data.content.map((p) => {
-        const featured = p.featured || !!p.badgeText;
-        return (
-          <li key={p.id} className="reveal">
-            <Link
-              href="/membership"
-              className={cn(
-                "group flex h-full flex-col rounded-lg border bg-surface p-6 shadow-card transition-[border-color,box-shadow,translate] duration-200 ease-settle hover:-translate-y-0.5 hover:shadow-pop sm:p-7",
-                featured ? "border-accent shadow-[0_0_0_1px_var(--accent)]" : "border-rule hover:border-rule-strong",
-              )}
-            >
-              <span className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-base font-semibold text-ink">{p.name}</span>
-                {p.badgeText && <Badge tone="accent">{p.badgeText}</Badge>}
-              </span>
-              {p.description && <span className="mt-1.5 block text-sm leading-6 text-muted">{p.description}</span>}
-              <span className="mt-6 flex flex-wrap items-baseline gap-x-1.5">
-                <span className="text-4xl font-semibold tracking-tight text-ink tnum">{formatMoney(p.price, p.currency)}</span>
-                <span className="text-sm text-muted">for {plural(p.durationDays, "day")}</span>
-              </span>
-              <span className="mt-6 block flex-1 space-y-2.5 border-t border-rule pt-6 text-sm text-ink-soft">
-                <span className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-                  {plural(p.maxBooksAllowed, "book")} at a time
-                </span>
-                <span className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
-                  Up to {plural(p.maxDaysPerBook, "day")} each
-                </span>
-              </span>
-              <span className="mt-7 inline-flex items-center gap-1.5 text-sm font-medium text-accent">
-                Choose {p.name}
-                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-              </span>
-            </Link>
-          </li>
-        );
-      })}
+    <ul className="rounded-xl border border-rule bg-surface shadow-card">
+      {plans.data.content.map((p) => (
+        <PlanRow key={p.id} plan={p} />
+      ))}
     </ul>
   );
 }

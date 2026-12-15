@@ -1,7 +1,10 @@
 import { bindingFor } from "@/lib/cover";
 import { cn } from "@/lib/utils";
 
-/** A single book spine, for the not-found page. */
+/**
+ * A single book spine: the not-found page, and the shelves on Genres. Height and width are pixels, or any
+ * CSS length (e.g. a calc() that scales the whole shelf down on a phone).
+ */
 export function BookSpine({
   title,
   author,
@@ -13,8 +16,8 @@ export function BookSpine({
   title: string;
   author?: string;
   seed?: string;
-  height: number;
-  width: number;
+  height: number | string;
+  width: number | string;
   className?: string;
 }) {
   const b = bindingFor(seed ?? title);
@@ -26,6 +29,9 @@ export function BookSpine({
         width,
         backgroundColor: b.cloth,
         color: b.ink,
+        // Rounded cloth over boards: light catches the left edge, the right falls into shadow.
+        backgroundImage:
+          "linear-gradient(90deg, rgba(0,0,0,.18) 0%, rgba(255,255,255,.10) 22%, rgba(255,255,255,.04) 50%, rgba(0,0,0,.16) 100%), repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px)",
         boxShadow: "inset 2px 0 0 rgba(255,255,255,.12), inset -3px 0 0 rgba(0,0,0,.18), 0 6px 14px -8px rgba(0,0,0,.5)",
       }}
       aria-hidden="true"
@@ -38,7 +44,7 @@ export function BookSpine({
         {title}
       </span>
       {author ? (
-        <span className="text-[9px] uppercase tracking-[0.14em] opacity-75 [writing-mode:vertical-rl] rotate-180 whitespace-nowrap">
+        <span className="text-[10px] font-medium tracking-[0.02em] opacity-80 [writing-mode:vertical-rl] rotate-180 whitespace-nowrap">
           {author.split(" ").slice(-1)[0]}
         </span>
       ) : (

@@ -32,7 +32,7 @@ function emit() {
  * This flag holds no secret: it only records that this browser signed in and hasn't signed out
  * since, so a bootstrap refresh is worth trying. The cookie stays the source of truth.
  */
-export const SESSION_HINT_KEY = "donrifa-has-session";
+export const SESSION_HINT_KEY = "Folio-has-session";
 
 export function hasSessionHint(): boolean {
   try {

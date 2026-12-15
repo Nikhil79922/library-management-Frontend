@@ -34,7 +34,7 @@ export function Intro() {
       root.style.overflow = "";
       root.classList.add("intro-out"); // the headline starts rising as the titles lift
       try {
-        sessionStorage.setItem("donrifa-intro", "1");
+        sessionStorage.setItem("Folio-intro", "1");
       } catch {
         /* storage blocked: it plays again next time */
       }
@@ -75,8 +75,8 @@ export function Intro() {
     <div ref={ref} className="intro dark fixed inset-0 z-[80] flex flex-col items-center justify-center bg-paper text-ink">
       <div aria-hidden="true" className="flex flex-col items-center gap-5">
         <Mark className="intro-mark size-12 sm:size-14" />
-        <p className="line-mask text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
-          <span className="[animation-delay:500ms]">Donrifa</span>
+        <p className="line-mask font-heading text-[2.75rem] font-medium leading-none tracking-[-0.02em] sm:text-6xl">
+          <span className="[animation-delay:500ms]">Folio</span>
         </p>
       </div>
       <button

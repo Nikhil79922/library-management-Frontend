@@ -79,7 +79,7 @@ export function VerifyFlow() {
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="mt-4 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
+              className="mt-4 inline-flex items-center text-sm text-muted underline-offset-4 hover:text-ink hover:underline pointer-coarse:min-h-11"
             >
               My email is already verified
             </button>

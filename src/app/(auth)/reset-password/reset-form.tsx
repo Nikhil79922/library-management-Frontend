@@ -72,7 +72,9 @@ export function ResetPasswordForm() {
   if (done) {
     return (
       <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-        <CircleCheck className="mb-5 size-9 text-accent" strokeWidth={1.5} aria-hidden="true" />
+        <span className="mb-6 flex size-12 items-center justify-center rounded-full bg-ok-soft text-ok" aria-hidden="true">
+          <CircleCheck className="size-6" strokeWidth={1.75} />
+        </span>
         <AuthHeading
           title="Password changed"
           description="Your new password is set, and you've been signed out of all devices. Your email is now confirmed too."
@@ -100,7 +102,7 @@ export function ResetPasswordForm() {
 
   return (
     <>
-      <AuthHeading title="Set a new password" description="Choose a password with 8–72 characters." />
+      <AuthHeading title="Set a new password" description="Choose a new password for your account, 8–72 characters long." />
       <form onSubmit={onSubmit} noValidate className="space-y-5">
         <FormError message={error} />
         {linkProblem && (

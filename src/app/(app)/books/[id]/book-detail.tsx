@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArchiveRestore, ArchiveX, ChevronLeft, Pencil, Trash2 } from "lucide-react";
 import { booksApi } from "@/lib/api/endpoints";
@@ -11,15 +11,18 @@ import { ApiError, errorMessage } from "@/lib/api/client";
 import type { BookResponse } from "@/lib/api/types";
 import { queryKeys, useBook } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
+import { bindingFor } from "@/lib/cover";
 import { cn, formatDate, formatNumber, formatPrice, formatYear } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Badge, EmptyState, Panel, PanelHeader } from "@/components/ui/misc";
 import { Skeleton } from "@/components/ui/spinner";
-import { BookCover } from "@/components/book/book-cover";
-import { BookStatusBadge, CopiesMeter } from "@/components/book/book-bits";
+import { BookCover, BookObject } from "@/components/book/book-cover";
+import { BookCard, BookGrid, BookStatusBadge, CopiesMeter, availabilityTone, shelfWords } from "@/components/book/book-bits";
 import { CoverTarget } from "@/components/motion/cover-morph";
+import { useCalm } from "@/components/shell/calm";
 import { Borrow } from "@/components/member/borrow";
+import { Section, TextLink } from "@/components/member/section";
 
 /** Small back link; on touch screens padding (offset by margins) gives it a 44px tap area. */
 export const backLink =
@@ -31,9 +34,32 @@ export function useBookId() {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+/** Members: the cover's stand on the left, everything about the book on the right. */
+const memberGrid =
+  "grid gap-y-8 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] md:gap-x-10 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:gap-x-14 xl:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] xl:gap-x-20";
+
 const detailGrid = "grid gap-y-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-x-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-10 xl:grid-cols-[18rem_minmax(0,1fr)]";
 
 export function BookDetailSkeleton() {
+  const calm = useCalm();
+  if (!calm)
+    return (
+      <div className={cn(memberGrid, "pt-10")}>
+        <Skeleton className="aspect-[4/5] w-full rounded-2xl" />
+        <div className="min-w-0 space-y-8">
+          <div className="space-y-4">
+            <Skeleton className="h-10 w-4/5 rounded-md" />
+            <Skeleton className="h-6 w-2/5 rounded-md" />
+          </div>
+          <Skeleton className="h-44 w-full rounded-xl" />
+          <div className="space-y-3">
+            <Skeleton className="h-4 w-full rounded" />
+            <Skeleton className="h-4 w-11/12 rounded" />
+            <Skeleton className="h-4 w-3/4 rounded" />
+          </div>
+        </div>
+      </div>
+    );
   return (
     <div className={cn(detailGrid, "pt-10")}>
       <Skeleton className="aspect-[2/3] w-40 sm:w-48 md:w-full" />
@@ -78,6 +104,12 @@ export function BookDetail() {
 }
 
 function BookView({ book }: { book: BookResponse }) {
+  const { canManage } = useSession();
+  return canManage ? <StaffBookView book={book} /> : <MemberBookView book={book} />;
+}
+
+/** The staff console's record of a book. */
+function StaffBookView({ book }: { book: BookResponse }) {
   const { canManage } = useSession();
   const out = book.totalCopies - book.availableCopies;
   const year = formatYear(book.publishedDate);
@@ -323,5 +355,194 @@ function StaffActions({ book }: { book: BookResponse }) {
         onConfirm={() => remove.mutate()}
       />
     </Panel>
+  );
+}
+
+/* ---------------- Members ---------------- */
+
+const dot = { ok: "bg-ok", warn: "bg-warn", danger: "bg-danger", neutral: "bg-muted" } as const;
+const published = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** "31 Dec 2002", day first as dates are read in India. */
+function publishedOn(value: string | null | undefined) {
+  const m = value ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+  return m ? published.format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : "—";
+}
+
+/**
+ * A member's page for one book. A band in the book's own cloth colour runs the width of the screen
+ * under the header: the book stands in it, turned a little so its spine shows, beside its title in large
+ * Literata and the one thing to do here, borrowing. The reading and the record follow on the plain page.
+ */
+function MemberBookView({ book }: { book: BookResponse }) {
+  const seed = `${book.title}|${book.isbn}`;
+  // A supplied cover image has its own colours; a generated binding lends the band its cloth.
+  const cloth = book.coverImageUrl ? "var(--surface-sunk)" : bindingFor(seed).cloth;
+  const year = formatYear(book.publishedDate);
+  const tone = availabilityTone(book);
+  const out = book.totalCopies - book.availableCopies;
+  const standing = !book.active
+    ? "Members can no longer borrow it."
+    : book.totalCopies === 0
+      ? "There are no copies to lend at the moment."
+      : book.availableCopies === 0
+        ? book.totalCopies === 1
+          ? "The only copy is out on loan."
+          : `All ${book.totalCopies} copies are out on loan.`
+        : out > 0
+          ? `${out} out on loan`
+          : "Every copy is in";
+
+  return (
+    <article>
+      {/*
+        Edge to edge without widening the page: the band's colour is painted past its sides by a box-shadow
+        (which never adds scroll width), clipped to the band's own height. It starts flush under the header.
+      */}
+      <div
+        className="relative -mt-7 bg-(--band) pb-12 pt-4 [--band:color-mix(in_oklab,var(--cloth)_17%,var(--paper))] [box-shadow:0_0_0_50vw_var(--band)] [clip-path:inset(0_-50vw)] sm:-mt-10 sm:pb-16 sm:pt-6 short:-mt-5 dark:[--band:color-mix(in_oklab,var(--cloth)_32%,var(--paper))] lg:pb-20"
+        style={{ "--cloth": cloth } as React.CSSProperties}
+      >
+        <Link href="/books" className={backLink}>
+          <ChevronLeft className="size-4" /> Catalogue
+        </Link>
+
+        <div className="grid items-center gap-y-10 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-x-12 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-x-16 xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:gap-x-24">
+          <div className="mx-auto w-44 pt-2 sm:w-52 md:w-full md:pt-0">
+            <CoverTarget bookId={book.id}>
+              <BookObject
+                title={book.title}
+                author={book.author}
+                genre={book.genreName}
+                seed={seed}
+                coverImageUrl={book.coverImageUrl}
+                priority
+                className={book.active ? undefined : "saturate-50"}
+              />
+            </CoverTarget>
+          </div>
+
+          <div className="min-w-0">
+            <header className="animate-rise [animation-duration:450ms]">
+              {!book.active && (
+                <Badge tone="neutral" className="mb-4">
+                  Withdrawn from the catalogue
+                </Badge>
+              )}
+              <h1 className="font-heading text-[2.125rem] font-semibold leading-[1.08] tracking-[-0.025em] text-ink text-balance wrap-break-word sm:text-[2.75rem] lg:text-[3.25rem] xl:text-[3.5rem]">
+                {book.title}
+              </h1>
+              <p className="mt-3 text-lg text-ink-soft wrap-break-word sm:mt-4 sm:text-xl">
+                by{" "}
+                <Link href={`/books?author=${encodeURIComponent(book.author)}`} className="font-medium text-ink underline-offset-4 transition-colors hover:text-accent hover:underline">
+                  {book.author}
+                </Link>
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-soft">
+                <Link
+                  href={`/books?genreId=${book.genreId}`}
+                  className="relative inline-flex h-8 items-center rounded-full border border-ink/15 bg-surface/70 px-3.5 text-[0.8125rem] font-medium text-ink transition-colors hover:border-accent hover:text-accent pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1.5 dark:border-white/15"
+                >
+                  {book.genreName}
+                </Link>
+                {year && <span className="tnum">Published {year}</span>}
+                {book.pages > 0 && <span className="tnum">{formatNumber(book.pages)} pages</span>}
+              </div>
+            </header>
+
+            <section aria-labelledby="availability-heading" className="mt-8 max-w-2xl rounded-xl border border-rule bg-surface shadow-pop sm:mt-10">
+              <h2 id="availability-heading" className="sr-only">
+                Availability
+              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pb-4 pt-5 sm:px-6">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", dot[tone])} />
+                    <span className={cn("font-heading text-xl font-semibold leading-tight tracking-[-0.01em] tnum", tone === "danger" ? "text-danger" : "text-ink")}>
+                      {shelfWords(book)}
+                    </span>
+                  </p>
+                  <p className="mt-1 pl-5 text-sm text-muted">{standing}</p>
+                </div>
+                {book.active && book.totalCopies > 0 && <CopiesMeter available={book.availableCopies} total={book.totalCopies} className="max-w-[14rem]" />}
+              </div>
+              <div className="border-t border-rule px-5 py-5 sm:px-6">
+                <Borrow book={book} />
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-12 grid gap-x-16 gap-y-12 sm:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:gap-x-24">
+        <section aria-labelledby="about-heading" className="min-w-0">
+          <h2 id="about-heading" className="font-heading text-[1.375rem] font-semibold tracking-[-0.01em] text-ink sm:text-2xl">
+            About this book
+          </h2>
+          {book.description ? (
+            <p className="mt-5 max-w-[62ch] whitespace-pre-line font-heading text-[1.0625rem] font-normal leading-[1.75] text-ink-soft wrap-break-word sm:text-[1.1875rem] sm:leading-[1.8]">
+              {book.description}
+            </p>
+          ) : (
+            <p className="mt-5 text-[0.9375rem] text-muted">The library hasn&rsquo;t added a description for this book.</p>
+          )}
+        </section>
+
+        <section aria-labelledby="record-heading" className="min-w-0">
+          <h2 id="record-heading" className="font-heading text-[1.375rem] font-semibold tracking-[-0.01em] text-ink sm:text-2xl">
+            Catalogue record
+          </h2>
+          <dl className="mt-5 border-t border-rule">
+            {(
+              [
+                ["Author", book.author],
+                ["Genre", book.genreName],
+                ["Publisher", book.publisher || "—"],
+                ["Published", publishedOn(book.publishedDate)],
+                ["Language", book.language],
+                ["Pages", formatNumber(book.pages)],
+                ["ISBN", book.isbn],
+                ["Copies", inLibrary(book.totalCopies)],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-6 border-b border-rule py-3">
+                <dt className="shrink-0 text-sm text-muted">{label}</dt>
+                <dd className="min-w-0 text-right text-[0.9375rem] text-ink wrap-anywhere tnum">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+
+      <MoreInGenre book={book} />
+    </article>
+  );
+}
+
+const inLibrary = (n: number) => `${formatNumber(n)} in the library`;
+
+/** A few more books from the same genre, for the reader who came for this one and might want another. */
+function MoreInGenre({ book }: { book: BookResponse }) {
+  // The same query the catalogue runs for this genre, so "See all" opens straight from the cache.
+  const params = { genreId: book.genreId, active: true, page: 0, size: 20, sort: "title,asc" };
+  const more = useQuery({
+    queryKey: queryKeys.bookSearch(params),
+    queryFn: ({ signal }) => booksApi.search(params, signal),
+    select: (p) => p.content.filter((b) => b.id !== book.id).slice(0, 6),
+  });
+  if (!more.data?.length) return null;
+  return (
+    <Section
+      id="more-heading"
+      title={`More in ${book.genreName}`}
+      aside={<TextLink href={`/books?genreId=${book.genreId}`}>See all</TextLink>}
+      className="mt-16 border-t border-rule pt-10 sm:mt-20"
+    >
+      <BookGrid cols="related">
+        {more.data.map((b, i) => (
+          <BookCard key={b.id} book={b} index={i} />
+        ))}
+      </BookGrid>
+    </Section>
   );
 }

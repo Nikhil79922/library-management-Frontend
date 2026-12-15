@@ -18,7 +18,7 @@ export function Section({
   return (
     <section aria-labelledby={id} className={className}>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-2 sm:mb-5">
-        <h2 id={id} className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
+        <h2 id={id} className="font-heading text-xl font-semibold tracking-[-0.01em] text-ink sm:text-[1.375rem]">
           {title}
         </h2>
         {aside}

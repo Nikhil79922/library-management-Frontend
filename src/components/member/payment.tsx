@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CreditCard } from "lucide-react";
+import { CreditCard, LockKeyhole } from "lucide-react";
 import { useOnHide } from "@/app/(auth)/use-on-hide";
 import type { PaymentGateway } from "@/lib/api/types";
 import { partPaymentProblem } from "@/lib/amounts";
@@ -103,13 +103,21 @@ export function GatewayDialog({
             if (!busy && !problem) onPay(gateway, paying !== amount ? paying : undefined);
           }}
         >
+          {/* The sum, first and plainly: what this is about before anything is asked. */}
+          {amount !== undefined && (
+            <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-rule pb-5">
+              <span className="text-sm text-muted">Amount due</span>
+              <span className="font-heading text-[2rem] font-semibold leading-none tracking-[-0.015em] text-ink tnum">{formatMoney(amount, currency)}</span>
+            </div>
+          )}
+
           <fieldset disabled={busy}>
-            <legend className="text-sm font-medium text-ink-soft">Pay with</legend>
-            <div className="mt-2 grid gap-2">
+            <legend className="text-sm font-medium text-ink">Pay with</legend>
+            <div className="mt-2.5 grid gap-2">
               {GATEWAYS.map((g) => (
                 <label
                   key={g.value}
-                  className="group flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-rule-strong bg-surface px-3.5 py-3 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-sunk/50 has-checked:border-accent has-checked:bg-accent-soft/50 has-checked:shadow-[0_0_0_1px_var(--accent)]"
+                  className="group flex min-h-14 cursor-pointer items-center gap-3.5 rounded-lg border border-rule-strong bg-surface px-4 py-3 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-sunk/50 has-checked:border-accent has-checked:bg-accent-soft/50 has-checked:shadow-[0_0_0_1px_var(--accent)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-focus"
                 >
                   <input
                     type="radio"
@@ -117,10 +125,10 @@ export function GatewayDialog({
                     value={g.value}
                     checked={gateway === g.value}
                     onChange={() => setGateway(g.value)}
-                    className="size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-rule-strong bg-surface transition-[border-width,border-color] duration-150 checked:border-[5px] checked:border-accent"
+                    className="size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-rule-strong bg-surface transition-[border-width,border-color] duration-150 checked:border-[5px] checked:border-accent focus-visible:outline-none"
                   />
                   <span className="min-w-0">
-                    <span className="block text-sm font-medium text-ink">{GATEWAY[g.value]}</span>
+                    <span className="block text-[0.9375rem] font-medium text-ink">{GATEWAY[g.value]}</span>
                     <span className="block text-[0.8125rem] text-muted">{g.detail}</span>
                   </span>
                 </label>
@@ -151,9 +159,12 @@ export function GatewayDialog({
             </div>
           )}
 
-          <p className="mt-5 text-[0.8125rem] leading-5 text-muted">
-            You’ll leave for {GATEWAY[gateway]}’s payment page and come back here afterwards. Finish within {plural(paymentMinutes, "minute")}, or the
-            payment is cancelled.
+          <p className="mt-5 flex items-start gap-2.5 text-[0.8125rem] leading-5 text-muted">
+            <LockKeyhole className="mt-0.5 size-4 shrink-0 text-ink-soft" aria-hidden="true" />
+            <span>
+              You’ll leave for {GATEWAY[gateway]}’s payment page and come back here afterwards. Finish within {plural(paymentMinutes, "minute")}, or the
+              payment is cancelled.
+            </span>
           </p>
           {error && (
             <div className="mt-4">

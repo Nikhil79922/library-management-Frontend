@@ -3,35 +3,46 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Phones held sideways: hardly any height to spare. */
 @custom-variant short (@media (max-height: 500px));
+/* The staff console (html.calm, set before paint): where a shared component keeps the console's own sizes. */
+@custom-variant calm (&:where(.calm, .calm *));
 
 /*
-  Donrifa: a working library system. Light is the house theme: white surfaces on a cool grey page,
-  slate text, and one blue for what can be acted on. Dark keeps the same roles.
+  Folio has two sides that share one set of roles.
+
+  Members (the default): "the reading room". A cool stone page, white surfaces, green-black ink, the green
+  of a banker's lamp for whatever can be acted on, and brass kept for foil-like detail (the library card,
+  a rule or two). Literata sets headings and book titles.
+
+  Staff (html.calm, set by the app shell): a working console. White on cool grey, slate text, one blue,
+  Inter for headings too, and no entrance animations.
 */
 :root,
 .light {
-  --paper: #f6f7f9;
+  --paper: #f3f5f2;
   --surface: #ffffff;
-  --surface-sunk: #f1f3f6;
-  --ink: #101828;
-  --ink-soft: #344054;
-  --muted: #667085;
-  --rule: #e4e7ec;
-  --rule-strong: #d0d5dd;
-  --accent: #2459d8;
-  --accent-hover: #1c48b4;
-  --accent-soft: #eef3ff;
+  --surface-sunk: #eaeeea;
+  --ink: #15201b;
+  --ink-soft: #33413a;
+  --muted: #5b6862;
+  --rule: #dce3de;
+  --rule-strong: #c5cfc8;
+  --accent: #0f5a44;
+  --accent-hover: #0b4836;
+  --accent-soft: #e4efe9;
   --on-accent: #ffffff;
-  --ok: #067647;
-  --ok-soft: #ecfdf3;
-  --warn: #b54708;
-  --warn-soft: #fffaeb;
+  --brass: #a9802f;
+  --brass-soft: #f4ecda;
+  --ok: #0f6b3f;
+  --ok-soft: #e7f5ec;
+  --warn: #a8510b;
+  --warn-soft: #fdf3e4;
   --danger: #b42318;
-  --danger-soft: #fef3f2;
-  --focus: #2459d8;
-  --shadow-book: 0 1px 2px rgba(16, 24, 40, 0.08), 0 8px 20px -10px rgba(16, 24, 40, 0.35);
-  --shadow-pop: 0 12px 32px -8px rgba(16, 24, 40, 0.18), 0 2px 6px rgba(16, 24, 40, 0.06);
-  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --danger-soft: #fdeeec;
+  --focus: #0f5a44;
+  --shadow-book: 0 1px 2px rgba(21, 32, 27, 0.1), 0 10px 24px -12px rgba(21, 32, 27, 0.45);
+  --shadow-pop: 0 14px 36px -10px rgba(21, 32, 27, 0.22), 0 2px 6px rgba(21, 32, 27, 0.06);
+  --shadow-card: 0 1px 2px rgba(21, 32, 27, 0.06);
+  --heading-face: var(--font-literata);
   color-scheme: light;
 }
 
@@ -46,6 +57,62 @@
 }
 
 .dark {
+  --paper: #0e1512;
+  --surface: #141d19;
+  --surface-sunk: #1a2420;
+  --ink: #e7eeea;
+  --ink-soft: #c3cec8;
+  --muted: #8b9a92;
+  --rule: #24302b;
+  --rule-strong: #33423b;
+  --accent: #5cc49b;
+  --accent-hover: #80d4b2;
+  --accent-soft: #15291f;
+  --on-accent: #0b1310;
+  --brass: #d4b062;
+  --brass-soft: #2a2414;
+  --ok: #6fcf97;
+  --ok-soft: #10251a;
+  --warn: #f0b464;
+  --warn-soft: #2a1f0e;
+  --danger: #f8958a;
+  --danger-soft: #2c1513;
+  --focus: #5cc49b;
+  --shadow-book: 0 1px 0 rgba(255, 255, 255, 0.04), 0 12px 28px -12px rgba(0, 0, 0, 0.9);
+  --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  color-scheme: dark;
+}
+
+/* The staff console. html.calm outranks :root and .dark; html.calm.dark outranks html.calm. */
+html.calm {
+  --paper: #f6f7f9;
+  --surface: #ffffff;
+  --surface-sunk: #f1f3f6;
+  --ink: #101828;
+  --ink-soft: #344054;
+  --muted: #667085;
+  --rule: #e4e7ec;
+  --rule-strong: #d0d5dd;
+  --accent: #2459d8;
+  --accent-hover: #1c48b4;
+  --accent-soft: #eef3ff;
+  --on-accent: #ffffff;
+  --brass: #667085;
+  --brass-soft: #f1f3f6;
+  --ok: #067647;
+  --ok-soft: #ecfdf3;
+  --warn: #b54708;
+  --warn-soft: #fffaeb;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --focus: #2459d8;
+  --shadow-book: 0 1px 2px rgba(16, 24, 40, 0.08), 0 8px 20px -10px rgba(16, 24, 40, 0.35);
+  --shadow-pop: 0 12px 32px -8px rgba(16, 24, 40, 0.18), 0 2px 6px rgba(16, 24, 40, 0.06);
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --heading-face: var(--font-inter);
+}
+html.calm.dark {
   --paper: #0c0e12;
   --surface: #13161c;
   --surface-sunk: #1a1e26;
@@ -58,6 +125,8 @@
   --accent-hover: #a1bcff;
   --accent-soft: #172036;
   --on-accent: #0c0e12;
+  --brass: #8d95a3;
+  --brass-soft: #1a1e26;
   --ok: #6fcf97;
   --ok-soft: #0f241a;
   --warn: #f0b464;
@@ -68,7 +137,6 @@
   --shadow-book: 0 1px 0 rgba(255, 255, 255, 0.04), 0 10px 24px -12px rgba(0, 0, 0, 0.9);
   --shadow-pop: 0 16px 40px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
-  color-scheme: dark;
 }
 
 @theme inline {
@@ -91,9 +159,13 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-focus: var(--focus);
+  --color-brass: var(--brass);
+  --color-brass-soft: var(--brass-soft);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-literata), Georgia, "Times New Roman", serif;
+  /* Headings: Literata for members, Inter in the staff console. */
+  --font-heading: var(--heading-face), Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --radius-sm: 4px;
@@ -287,11 +359,18 @@
 }
 
 @layer components {
-  /* Headings and figures: the same face, heavier and set tighter. */
+  /* Book covers and display lines: Literata for members (Inter in the staff console), heavier and set tighter. */
   .font-display {
-    font-family: var(--font-sans);
-    letter-spacing: -0.02em;
+    font-family: var(--font-heading);
+    letter-spacing: -0.015em;
     font-weight: 600;
+  }
+  /* Literata's optical sizes: tighter, sturdier shapes as it grows. */
+  .font-heading,
+  .font-display,
+  .font-serif {
+    font-optical-sizing: auto;
+    font-feature-settings: normal;
   }
   .tnum {
     font-variant-numeric: tabular-nums lining-nums;
@@ -456,6 +535,56 @@
   .calm :is(.line-mask > span, .animate-rise, .animate-rule-in, .animate-cover-in, .reveal, .animate-line-up) {
     animation: none !important;
   }
+  /*
+    The library card (components/member/library-card.tsx). Green book cloth: a deep gradient, a fine woven
+    texture, and a soft light across the top edge. The wordmark is brass foil. It is an object, so it looks
+    the same in either theme.
+  */
+  .library-card--live {
+    background:
+      linear-gradient(160deg, rgba(255, 255, 255, 0.09), transparent 38%),
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.05) 0 1px, transparent 1px 3px),
+      linear-gradient(150deg, #13664d 0%, #0d4d3a 55%, #0a3d2e 100%);
+    box-shadow:
+      inset 0 0 0 1px rgba(227, 207, 152, 0.18),
+      0 1px 2px rgba(10, 30, 22, 0.2),
+      0 18px 40px -18px rgba(10, 45, 33, 0.65);
+  }
+  .library-card--blank {
+    background:
+      repeating-linear-gradient(45deg, color-mix(in oklab, var(--ink) 3%, transparent) 0 1px, transparent 1px 3px),
+      var(--surface-sunk);
+    box-shadow: inset 0 0 0 1px var(--rule-strong);
+  }
+  .library-card__foil {
+    background: linear-gradient(100deg, #b8913f 0%, #f1dfa6 45%, #c9a253 70%, #a07a2c 100%);
+    background-size: 220% 100%;
+    background-position: 0% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* The moment a plan starts: the card comes up and settles, and the foil catches the light once. */
+  .library-card--issuing {
+    animation: card-issue 900ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+  }
+  .library-card--issuing .library-card__foil {
+    animation: foil-catch 1400ms cubic-bezier(0.4, 0, 0.2, 1) 700ms both;
+  }
+  @keyframes card-issue {
+    from { opacity: 0; transform: translateY(28px) rotate(-2.5deg) scale(0.96); }
+  }
+  @keyframes foil-catch {
+    to { background-position: 100% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .library-card--issuing,
+    .library-card--issuing .library-card__foil {
+      animation: none;
+    }
+  }
+
   /* Content that arrives as it scrolls into view (native scroll timelines; visible where unsupported). */
   @supports (animation-timeline: view()) {
     .reveal {

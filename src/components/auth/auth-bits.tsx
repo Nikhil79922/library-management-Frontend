@@ -9,13 +9,14 @@ import { COUNTRIES } from "@/lib/countries";
 import { useSession } from "@/lib/auth/use-session";
 import { cn } from "@/lib/utils";
 
+/** The page's title in Literata (Inter in the staff console) and one plain line on what to do. */
 export function AuthHeading({ title, description }: { title: string; description?: React.ReactNode }) {
   return (
     <div className="mb-7">
-      <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem] sm:leading-9">
+      <h1 className="text-balance font-heading text-[1.75rem] font-semibold leading-[1.2] tracking-[-0.015em] text-ink sm:text-[2rem] xl:text-[2.25rem]">
         <Lines lines={[title]} />
       </h1>
-      {description && <p className="mt-2 text-[0.9375rem] leading-6 text-muted">{description}</p>}
+      {description && <p className="mt-2.5 text-[0.9375rem] leading-6 text-muted">{description}</p>}
     </div>
   );
 }

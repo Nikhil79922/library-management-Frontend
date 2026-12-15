@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as Tabs from "@radix-ui/react-tabs";
 import { AutoHeight } from "@/components/motion/auto-height";
 import { AnimatePresence, motion } from "motion/react";
+import { KeyRound, Mail, Smartphone, type LucideIcon } from "lucide-react";
 import { z } from "zod";
 import { authApi } from "@/lib/api/endpoints";
 import { ApiError, errorMessage } from "@/lib/api/client";
@@ -31,6 +32,13 @@ import { EmailVerifyStep, PhoneVerifyStep, StepIndicator, StepMotion } from "@/c
 import { useOnHide } from "../use-on-hide";
 
 type Method = "password" | "email" | "phone";
+
+/** The three ways in, side by side: the icon says which channel the code (or password) comes through (dropped on the narrowest phones, where the words need the room). */
+const METHODS = [
+  ["password", "Password", KeyRound],
+  ["email", "Email code", Mail],
+  ["phone", "Phone code", Smartphone],
+] as const satisfies ReadonlyArray<readonly [Method, string, LucideIcon]>;
 
 /** Pages a signed-in visitor is bounced away from, so they can't be a post-sign-in destination. */
 const AUTH_PAGES = ["/login", "/register", "/verify", "/admin/login", "/forgot-password", "/reset-password", "/oauth2"];
@@ -67,6 +75,10 @@ export function LoginForm() {
     return (
       <>
         <RedirectIfSignedIn to={next} />
+        <AuthHeading
+          title="Finish setting up"
+          description="Your account isn't confirmed yet. Enter the codes we send you, and you'll be signed in."
+        />
         <StepIndicator steps={["Verify email", "Verify phone"]} current={pending.step === "email" ? 0 : 1} />
         <AutoHeight>
           <AnimatePresence mode="wait" initial={false}>
@@ -88,7 +100,7 @@ export function LoginForm() {
         <button
           type="button"
           onClick={() => setPending(null)}
-          className="mt-4 text-sm text-muted underline-offset-4 hover:text-ink hover:underline"
+          className="mt-4 inline-flex items-center text-sm text-muted underline-offset-4 hover:text-ink hover:underline pointer-coarse:min-h-11"
         >
           Back to sign in
         </button>
@@ -102,18 +114,12 @@ export function LoginForm() {
       <AuthHeading title="Sign in" description="Welcome back. Choose how you'd like to sign in." />
 
       <Tabs.Root value={method} onValueChange={(v) => setMethod(v as Method)}>
-        <Tabs.List className="mb-6 grid grid-cols-3 rounded-lg bg-sunk p-1" aria-label="Sign-in method">
-          {(
-            [
-              ["password", "Password"],
-              ["email", "Email code"],
-              ["phone", "Phone code"],
-            ] as const
-          ).map(([value, label]) => (
+        <Tabs.List className="mb-7 grid grid-cols-3 gap-1 rounded-lg bg-sunk p-1" aria-label="Sign-in method">
+          {METHODS.map(([value, label, Icon]) => (
             <Tabs.Trigger
               key={value}
               value={value}
-              className="relative h-8 rounded-md text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink data-[state=active]:text-ink pointer-coarse:h-10"
+              className="relative flex h-9 min-w-0 items-center justify-center rounded-md px-1.5 text-[0.8125rem] font-medium text-muted transition-colors hover:text-ink focus-visible:outline-offset-0 data-[state=active]:text-ink pointer-coarse:h-11"
             >
               {method === value && (
                 <motion.span
@@ -122,7 +128,14 @@ export function LoginForm() {
                   transition={{ type: "spring", stiffness: 420, damping: 34 }}
                 />
               )}
-              <span className="relative">{label}</span>
+              <span className="relative flex min-w-0 items-center gap-1.5">
+                <Icon
+                  className={cn("hidden size-3.5 shrink-0 transition-colors min-[380px]:block", method === value ? "text-accent" : "text-muted")}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{label}</span>
+              </span>
             </Tabs.Trigger>
           ))}
         </Tabs.List>
@@ -154,7 +167,7 @@ export function LoginForm() {
       <GoogleButton />
 
       <p className="mt-8 text-center text-sm text-muted">
-        New to Donrifa?{" "}
+        New to Folio?{" "}
         <Link href="/register" className="font-medium text-accent underline-offset-4 hover:underline">
           Create an account
         </Link>
@@ -314,7 +327,7 @@ function EmailCodeLogin({ next, onIncomplete }: { next: string; onIncomplete: (p
         }}
       >
         <LoginError error={error} email={email} />
-        <Field label="Email" error={emailError} hint="We'll email you a 6-digit sign-in code.">
+        <Field label="Email" error={emailError} hint="We&rsquo;ll email you a 6&#8209;digit sign-in code.">
           <Input type="email" autoComplete="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
         </Field>
         <Button type="submit" size="lg" className="w-full" loading={busy}>
@@ -346,7 +359,8 @@ function EmailCodeLogin({ next, onIncomplete }: { next: string; onIncomplete: (p
 function PhoneCodeLogin({ next }: { next: string }) {
   const signIn = useSignIn();
   const cooldown = useCooldown(30);
-  const [iso, setIso] = useState("");
+  // Most members sign in from India; anyone else picks their country.
+  const [iso, setIso] = useState("IN");
   const [phone, setPhone] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ iso?: string; phone?: string }>({});
   const [sent, setSent] = useState<{ dial: string; phone: string } | null>(null);
@@ -429,6 +443,7 @@ function PhoneCodeLogin({ next }: { next: string }) {
             />
           </Field>
         </div>
+        <p className="-mt-2 text-xs text-muted">We&rsquo;ll text a 6&#8209;digit sign-in code to this number.</p>
         <Button type="submit" size="lg" className="w-full" loading={busy}>
           Text me a code
         </Button>
@@ -489,23 +504,30 @@ function CodeStep({
         onVerify();
       }}
     >
-      <p className="text-sm leading-relaxed text-ink-soft">
-        If an account matches <span className="font-medium text-ink">{destination}</span>, a 6-digit code is on its way.
+      <p className="text-[0.9375rem] leading-6 text-ink-soft">
+        If an account matches <span className="font-medium text-ink">{destination}</span>, a 6&#8209;digit code is on its way.
+        Enter it below.
       </p>
       {error}
       <OtpInput value={otp} onChange={setOtp} onComplete={(c) => onVerify(c)} autoFocus invalid={hasError} disabled={busy} />
       <Button type="submit" size="lg" className="w-full" loading={busy}>
         Verify and sign in
       </Button>
-      <div className="flex items-center justify-between text-sm">
-        <button type="button" onClick={onChange} className="text-muted underline-offset-4 hover:text-ink hover:underline">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+        <button
+          type="button"
+          onClick={onChange}
+          className="inline-flex items-center text-muted underline-offset-4 hover:text-ink hover:underline pointer-coarse:min-h-11"
+        >
           {changeLabel}
         </button>
         <button
           type="button"
           onClick={onResend}
           disabled={cooldown > 0 || busy}
-          className={cn("font-medium text-accent underline-offset-4 hover:underline disabled:text-muted disabled:no-underline tnum")}
+          className={cn(
+            "inline-flex items-center font-medium text-accent underline-offset-4 hover:underline disabled:font-normal disabled:text-muted disabled:no-underline tnum pointer-coarse:min-h-11",
+          )}
         >
           {cooldown > 0 ? `Send again in ${cooldown}s` : "Send a new code"}
         </button>

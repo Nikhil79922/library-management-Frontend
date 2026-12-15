@@ -5,25 +5,27 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Donrifa: the library, by membership",
-    template: "%s | Donrifa",
+    default: "Folio: the library, by membership",
+    template: "%s | Folio",
   },
   description: "Join a plan, borrow from the catalogue, and keep your loans, renewals and fines in one place.",
-  applicationName: "Donrifa",
+  applicationName: "Folio",
 };
 
 export const viewport: Viewport = {
   // Light is the house theme whatever the device prefers; ThemeToggle keeps this in step.
-  themeColor: "#f6f7f9",
+  themeColor: "#f3f5f2",
   // Android: the keyboard shrinks the page instead of covering it, so bottom sheets stay in view.
   interactiveWidget: "resizes-content",
 };
 
 /**
- * Runs before paint. Light is the house theme; a visitor's own choice wins. Also marks repeat visits
- * so the landing intro plays once per browser session and never flashes.
+ * Runs before paint. Light is the house theme; a visitor's own choice wins. Staff who signed in on this
+ * browser get the console's palette inside the app at once (the shell confirms it once the session loads),
+ * so a reload never flashes the members' colours. Also marks repeat visits so the landing intro plays once
+ * per browser session and never flashes.
  */
-const bootScript = `(function(){var c=document.documentElement.classList;try{if(localStorage.getItem('donrifa-theme')==='dark'){c.add('dark');var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#0c0e12';}if(sessionStorage.getItem('donrifa-intro'))c.add('intro-seen');}catch(e){c.add('intro-seen');}})();`;
+const bootScript = `(function(){var c=document.documentElement.classList;try{if(localStorage.getItem('Folio-theme')==='dark'){c.add('dark');var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#0e1512';}if(localStorage.getItem('Folio-console')==='1'&&!/^\\/(?:$|login|register|verify|forgot-password|reset-password|oauth2)/.test(location.pathname))c.add('calm');if(sessionStorage.getItem('Folio-intro'))c.add('intro-seen');}catch(e){c.add('intro-seen');}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

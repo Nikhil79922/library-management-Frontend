@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -10,30 +10,34 @@ import {
   BookCheck,
   BookOpen,
   BookPlus,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
   FileUp,
   FolderPlus,
   HandCoins,
-  IdCard,
   Library,
-  Receipt,
   RotateCcw,
   Tags,
   Users,
-  type LucideIcon,
 } from "lucide-react";
 import { booksApi, finesApi, genresApi, loansApi, paymentsApi, usersApi } from "@/lib/api/endpoints";
 import { ApiError, errorMessage } from "@/lib/api/client";
-import type { BookLoan, BookResponse, Fine, PageResponse, Payment } from "@/lib/api/types";
+import type { BookLoan, BookResponse, Fine, GenreResponse, PageResponse, Payment } from "@/lib/api/types";
+import { bindingFor, hashString } from "@/lib/cover";
 import { queryKeys, useBooksById, useMyFineSummary, useMyOpenLoans, useMySubscription } from "@/lib/hooks";
 import { useSession } from "@/lib/auth/use-session";
-import { cn, dueLabel, formatDate, formatMoney, formatNumber, greeting, plural } from "@/lib/utils";
+import { cn, daysUntil, dueLabel, formatDate, formatMoney, formatNumber, greeting, plural } from "@/lib/utils";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { EmptyState, PageHeader, Panel, PanelHeader, StatCard } from "@/components/ui/misc";
 import { Table, TwoLine, type Column } from "@/components/ui/data-table";
-import { BookCard, BookGrid, BookGridSkeleton } from "@/components/book/book-bits";
+import { BookCard } from "@/components/book/book-bits";
 import { FINE_TYPE, PAYMENT_TYPE, PaymentBadge, loanStatus } from "@/components/library/status";
-import { LoanCover, OpenLoan, dueTone, shortDate } from "@/components/member/loans";
+import { LoanCover, RenewButton, canRenew, dueTone } from "@/components/member/loans";
+import { LibraryCard } from "@/components/member/library-card";
+import { SpineWall } from "@/components/landing/spine-wall";
+import { ReadingRoomBand } from "@/components/member/reading-room-band";
 import { CoverSource } from "@/components/motion/cover-morph";
 import { PendingNotice } from "@/components/member/payment";
 import { Section, TextLink } from "@/components/member/section";
@@ -59,21 +63,41 @@ function useTopGenres() {
 /* ---------------- Members ---------------- */
 
 function MemberOverview() {
+  const loans = useMyOpenLoans();
   return (
-    <div className="space-y-12 sm:space-y-16">
-      <MemberOpening />
-      <RecentlyAdded />
-      <div className="grid gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <TopGenres />
-        <Section id="isbn-heading" title="Look up an ISBN" className="lg:self-start">
-          <div className="rounded-lg border border-rule bg-surface p-4 shadow-card sm:p-5">
-            <p className="text-sm leading-6 text-muted">The number by the barcode on the back cover, or on the copyright page.</p>
-            <IsbnForm className="mt-3" />
-          </div>
-        </Section>
+    <>
+      <MemberOpening loans={loans} />
+      <PendingNotice kind="membership" className="mt-8" />
+      <PendingNotice kind="fine" className="mt-8" />
+      <div className="mt-14 space-y-16 sm:mt-16 sm:space-y-20">
+        {loans.data && loans.data.length > 0 && <OnLoanNow loans={loans.data} />}
+        <NewOnTheShelves />
+        <div className="grid gap-x-14 gap-y-16 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] xl:gap-x-20">
+          <GenrePile />
+          <Section id="isbn-heading" title="Look up an ISBN" className="lg:self-start">
+            <p className="max-w-[46ch] text-sm leading-6 text-muted">The number by the barcode on the back cover, or on the copyright page.</p>
+            <IsbnForm className="mt-4 max-w-md" />
+          </Section>
+        </div>
       </div>
-    </div>
+    </>
   );
+}
+
+/** "22 Dec": a due date is never more than weeks away, so the day and month say it all. */
+const slipDay = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const dayMonth = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : slipDay.format(d);
+};
+
+/** What sits under a due date: "In 8 days", "Tomorrow", "3 days late". */
+function fromToday(iso: string) {
+  const days = daysUntil(iso);
+  if (new Date(iso) < new Date()) return days === 0 ? "Due earlier today" : `${plural(-days, "day")} late`;
+  if (days === 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return `In ${plural(days, "day")}`;
 }
 
 function loansSentence(loans: BookLoan[]) {
@@ -82,180 +106,295 @@ function loansSentence(loans: BookLoan[]) {
   const have = `You have ${plural(loans.length, "book")} on loan`;
   if (late === loans.length) return `${have}, ${late === 1 ? "and it’s late" : "all late"}.`;
   if (late > 0) return `${have}, ${late} of them late.`;
-  return `${have}. ${loans.length === 1 ? "It’s" : "The first is"} due back on ${shortDate(loans[0].dueDate)}.`;
+  return `${have}. ${loans.length === 1 ? "It’s" : "The first is"} due back on ${dayMonth(loans[0].dueDate)}.`;
 }
 
-function MemberOpening() {
+/**
+ * The reading room: a dark green band under the header holding the greeting and the member's card, with the two
+ * slips that matter most (what's due, what's owed) standing across its lower edge.
+ *
+ * The band spans the window without widening the page: its colour is a border image drawn outside its box, and
+ * that never scrolls. A faint wall of spines sits in the middle of it, and a brass hairline runs along its foot.
+ */
+function MemberOpening({ loans }: { loans: ReturnType<typeof useMyOpenLoans> }) {
   const { user } = useSession();
   const firstName = user?.fullName.split(" ")[0] ?? "";
-  const loans = useMyOpenLoans();
   const subscription = useMySubscription();
   const fines = useMyFineSummary();
-  const sub = subscription.data;
-  const owed = fines.data && fines.data.pendingCount > 0 ? fines.data : null;
-
-  const membership = sub !== undefined && (
-    <Standing
-      key="membership"
-      href="/membership"
-      label="Membership"
-      icon={IdCard}
-      title={sub?.valid ? sub.planName : sub ? `${sub.planName} has ended` : "You’re not on a plan yet"}
-      detail={
-        sub?.valid
-          ? `${(sub.daysRemaining ?? 0) > 0 ? `${plural(sub.daysRemaining ?? 0, "day")} left` : "Ends within a day"}, until ${formatDate(sub.endTime)}`
-          : "You need one to borrow books"
-      }
-      action={sub?.valid ? "See membership" : "Choose a plan"}
-    />
-  );
-  const fineCard = owed ? (
-    <Standing
-      key="fines"
-      href="/fines"
-      label="Fines"
-      icon={Receipt}
-      title={`You owe ${formatMoney(owed.totalPending)}`}
-      detail={`${plural(owed.pendingCount, "fine")} to pay before you can borrow or renew`}
-      action="Pay fines"
-      alert
-    />
-  ) : (
-    fines.data && (
-      <Standing key="fines" href="/fines" label="Fines" icon={Receipt} title="Nothing to pay" detail="No fines on your account" action="See fines" />
-    )
-  );
-  // What needs doing comes first.
-  const cards = owed ? [fineCard, membership] : [membership, fineCard];
+  const owes = (fines.data?.pendingCount ?? 0) > 0;
 
   return (
-    <div>
-      <header className="animate-rise [animation-duration:500ms]">
-        <h1 className="text-2xl font-semibold tracking-tight text-ink wrap-break-word sm:text-3xl">
-          {greeting()}, {firstName}
-        </h1>
-        {/* A space holds the line so the page doesn't jump when the answer comes. */}
-        <p className="mt-1.5 min-h-6 text-[0.9375rem] leading-6 text-muted">{loans.data ? loansSentence(loans.data) : loans.isError ? "Here’s your library." : " "}</p>
-      </header>
+    <section aria-labelledby="greeting" className="relative isolate">
+      <ReadingRoomBand className="bottom-16 sm:bottom-20">
+        <div className="absolute inset-y-0 -inset-x-4 overflow-hidden opacity-[0.17] [mask-image:linear-gradient(90deg,transparent,#000_16%,#000_84%,transparent)] sm:-inset-x-6 lg:-inset-x-8 [&_.shelf]:animate-none">
+          <SpineWall rows={3} />
+        </div>
+      </ReadingRoomBand>
 
-      <PendingNotice kind="membership" className="mt-6" />
-      <PendingNotice kind="fine" className="mt-6" />
+      <div className="grid gap-x-10 gap-y-7 pt-7 sm:gap-y-9 sm:pt-11 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,23rem)] lg:gap-x-14 lg:pt-14 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] xl:gap-x-20 xl:pt-16">
+        <header className="dark min-w-0 animate-rise [animation-duration:600ms] md:col-start-1 md:row-start-1 md:self-center lg:self-start">
+          <h1
+            id="greeting"
+            className="font-heading text-[2.125rem] font-medium leading-[1.06] tracking-[-0.025em] text-ink wrap-break-word sm:text-5xl md:text-[2.625rem] lg:text-[3.5rem] xl:text-[4rem]"
+          >
+            {greeting()}, {firstName}
+          </h1>
+          {/* A space holds the line so the page doesn't jump when the answer comes. */}
+          <p className="mt-3 min-h-7 max-w-[48ch] text-base leading-7 text-ink-soft sm:mt-4 sm:text-lg">
+            {loans.data ? loansSentence(loans.data) : loans.isError ? "Here’s your library." : " "}
+          </p>
+        </header>
 
-      {/* Where you stand: each card is about your account and leads to the page behind it. */}
-      <ul className="mt-6 grid gap-4 sm:grid-cols-2 sm:mt-8">
-        {subscription.isPending || fines.isPending ? (
-          <>
-            <StandingSkeleton />
-            <StandingSkeleton />
-          </>
-        ) : (
-          cards
-        )}
-      </ul>
+        <CardOnTheDesk name={user?.fullName ?? ""} memberId={user?.id} subscription={subscription} owes={owes} />
 
-      {loans.data && loans.data.length > 0 && <OnLoanNow loans={loans.data} />}
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 md:col-span-2 lg:col-span-1 lg:col-start-1 lg:row-start-2 lg:self-end">
+          <DueNext loans={loans} />
+          <Owed fines={fines} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The library card, set down on the band, and under it the one thing to know about the plan. */
+function CardOnTheDesk({
+  name,
+  memberId,
+  subscription,
+  owes,
+}: {
+  name: string;
+  memberId: number | null | undefined;
+  subscription: ReturnType<typeof useMySubscription>;
+  owes: boolean;
+}) {
+  const sub = subscription.data;
+  const days = sub?.daysRemaining ?? 0;
+  return (
+    // From lg it shares two rows with the slips; the margin keeps it (and its light text) on the band.
+    // The card keeps the page's theme, so with no plan it's pale stone lying on the dark band.
+    <div className="min-w-0 md:col-start-2 md:row-start-1 lg:row-span-2 lg:mb-24 lg:self-start">
+      {subscription.isPending ? (
+        <div className="dark">
+          <div aria-hidden="true" className="skeleton aspect-[1.586] w-full max-w-[26rem] rounded-2xl" />
+          <div aria-hidden="true" className="skeleton mt-5 h-4 w-48 rounded" />
+        </div>
+      ) : (
+        <>
+          <div className="animate-rise drop-shadow-[0_22px_26px_rgb(0_0_0/0.45)] [animation-delay:90ms] [animation-duration:700ms] md:origin-bottom-left md:-rotate-2">
+            <LibraryCard
+              name={name}
+              memberId={memberId}
+              planName={sub?.planName}
+              validUntil={sub?.endTime}
+              state={sub?.valid ? "active" : sub ? "ended" : "none"}
+            />
+          </div>
+          <div className="dark mt-5 animate-rise [animation-delay:160ms] [animation-duration:600ms]">
+            {subscription.isError ? (
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <p className="text-sm text-ink-soft">Your membership couldn’t load.</p>
+                <Button size="xs" variant="secondary" onClick={() => void subscription.refetch()}>
+                  Try again
+                </Button>
+              </div>
+            ) : sub?.valid ? (
+              <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
+                <span>
+                  <span className="font-medium text-ink tnum">{days > 0 ? plural(days, "day") : "Less than a day"}</span> left on {sub.planName}
+                </span>
+                <TextLink href="/membership">See membership</TextLink>
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+                <ButtonLink href="/membership" variant={owes ? "secondary" : "primary"}>
+                  Choose a plan
+                </ButtonLink>
+                <p className="text-sm text-ink-soft">{sub ? `${sub.planName} has ended. Choose a plan to borrow again.` : "You need a plan to borrow books."}</p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
-function Standing({
-  href,
-  label,
-  icon: Icon,
-  title,
-  detail,
-  action,
-  alert,
-}: {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-  title: string;
-  detail: string;
-  action: string;
-  alert?: boolean;
-}) {
+/** A paper slip on the band's edge: a brass hairline across its head, a quiet label, then the answer large. */
+function Slip({ label, delay, children }: { label: string; delay: number; children: React.ReactNode }) {
   return (
-    <li className="animate-rise [animation-delay:120ms] [animation-duration:550ms]">
-      <Link
-        href={href}
-        className={cn(
-          "group flex h-full flex-col rounded-lg border bg-surface p-5 shadow-card transition-colors duration-200",
-          alert ? "border-danger/30 hover:border-danger/60" : "border-rule hover:border-rule-strong",
-        )}
-      >
-        <span className="flex items-center gap-2.5 text-[0.8125rem] font-medium text-muted">
-          <span className={cn("inline-flex size-7 items-center justify-center rounded-md", alert ? "bg-danger-soft text-danger" : "bg-sunk text-ink-soft")}>
-            <Icon className="size-4" aria-hidden="true" />
-          </span>
-          {label}
-        </span>
-        <span className={cn("mt-3 text-xl font-semibold tracking-tight wrap-break-word", alert ? "text-danger" : "text-ink")}>{title}</span>
-        <span className="mt-1 text-sm leading-6 text-muted">{detail}</span>
-        <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-accent">
-          {action}
-          <ArrowRight className="size-3.5 transition-transform duration-300 ease-expo group-hover:translate-x-1" aria-hidden="true" />
-        </span>
-      </Link>
-    </li>
+    <div
+      className="relative flex min-w-0 animate-rise flex-col rounded-xl border border-rule bg-surface p-3.5 shadow-[0_1px_2px_rgb(21_32_27/0.08),0_22px_44px_-22px_rgb(10_25_19/0.55)] [animation-duration:650ms] sm:p-5 lg:p-6 dark:border-rule-strong dark:shadow-[0_1px_2px_rgb(0_0_0/0.4),0_22px_44px_-18px_rgb(0_0_0/0.85)]"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <span aria-hidden="true" className="absolute inset-x-3.5 top-0 h-px bg-brass/70 sm:inset-x-5 lg:inset-x-6" />
+      <p className="text-[0.8125rem] font-medium text-muted">{label}</p>
+      {children}
+    </div>
   );
 }
 
-function StandingSkeleton() {
+function SlipSkeleton() {
   return (
-    <li className="rounded-lg border border-rule bg-surface p-5 shadow-card" aria-hidden="true">
-      <div className="skeleton h-7 w-28 rounded-md" />
-      <div className="skeleton mt-3 h-6 w-2/5 rounded" />
-      <div className="skeleton mt-2 h-4 w-3/5 rounded" />
-      <div className="skeleton mt-5 h-4 w-24 rounded" />
-    </li>
+    <div className="rounded-xl border border-rule bg-surface p-4 shadow-card sm:p-5 lg:p-6" aria-hidden="true">
+      <div className="skeleton h-4 w-24 rounded" />
+      <div className="skeleton mt-4 h-11 w-28 rounded" />
+      <div className="skeleton mt-3 h-4 w-20 rounded" />
+      <div className="skeleton mt-8 h-4 w-3/4 rounded" />
+    </div>
   );
 }
 
-const SHOWN = 5;
+const bigFigure = "font-heading text-[2.375rem] font-semibold leading-none tracking-[-0.02em] tnum sm:text-5xl lg:text-[3.25rem]";
+const calmFigure = "font-heading text-lg font-semibold leading-tight tracking-[-0.01em] text-ink sm:text-2xl lg:text-[1.75rem]";
 
-function OnLoanNow({ loans }: { loans: BookLoan[] }) {
-  const shown = loans.slice(0, SHOWN);
-  const books = useBooksById(shown.map((l) => l.bookId));
-  const heading = {
-    id: "on-loan-heading",
-    title: "On loan now",
-    className: "mt-12 sm:mt-14",
-    aside: <TextLink href="/loans">{loans.length > SHOWN ? `See all ${loans.length}` : "See loans"}</TextLink>,
-  };
-
-  // One or two books get the room to show their dates; more line up as a shelf.
-  if (shown.length <= 2) {
+/** Like a date-due slip: the soonest date, large, and how far off it is. */
+function DueNext({ loans }: { loans: ReturnType<typeof useMyOpenLoans> }) {
+  const next = loans.data?.reduce<BookLoan | undefined>((a, l) => (!a || l.dueDate < a.dueDate ? l : a), undefined);
+  const books = useBooksById(next ? [next.bookId] : []);
+  if (loans.isPending) return <SlipSkeleton />;
+  if (loans.isError) {
     return (
-      <Section {...heading}>
-        <div className={cn("grid gap-x-12 gap-y-10", shown.length > 1 && "xl:grid-cols-2")}>
-          {shown.map((loan, i) => (
-            <OpenLoan key={loan.id} loan={loan} book={books.get(loan.bookId)} index={i} />
-          ))}
-        </div>
-      </Section>
+      <Slip label="Due back next" delay={200}>
+        <p className="mt-3 text-sm text-muted">Your loans couldn’t load.</p>
+        <Button size="xs" variant="secondary" className="mt-3 self-start" onClick={() => void loans.refetch()}>
+          Try again
+        </Button>
+      </Slip>
+    );
+  }
+  if (!next) {
+    return (
+      <Slip label="Due back next" delay={200}>
+        <p className={cn("mt-2.5", calmFigure)}>Nothing on loan</p>
+        <p className="mt-1.5 text-sm leading-6 text-muted max-sm:hidden">Find something to read in the catalogue.</p>
+        <TextLink href="/books" className="mt-auto self-start pt-4">
+          Browse the catalogue
+        </TextLink>
+      </Slip>
+    );
+  }
+  const late = next.overdue;
+  const book = books.get(next.bookId);
+  return (
+    <Slip label={late ? "Overdue" : "Due back next"} delay={200}>
+      <p className={cn("mt-2.5", bigFigure, late ? "text-danger" : "text-ink")}>
+        <span className="line-mask" style={{ "--i": 2 } as React.CSSProperties}>
+          {/* Keyed by the date, so a renewal rolls the new one in. */}
+          <span key={next.dueDate}>{dayMonth(next.dueDate)}</span>
+        </span>
+      </p>
+      <p className={cn("mt-2 text-sm font-medium", late ? "text-danger" : daysUntil(next.dueDate) <= 3 ? "text-warn" : "text-ink-soft")}>{fromToday(next.dueDate)}</p>
+      <div className="mt-auto pt-5">
+        <Link href={`/books/${next.bookId}`} className="tap block text-[0.9375rem] font-semibold leading-snug text-ink line-clamp-2 wrap-break-word transition-colors hover:text-accent">
+          {book?.title ?? `Book ${next.bookId}`}
+        </Link>
+        <p className={cn("mt-0.5 text-[0.8125rem]", late ? "text-danger" : "truncate text-muted")}>
+          {late ? `Return it to the desk. The fine is ${formatMoney(next.estimatedFine)} so far.` : (book?.author ?? " ")}
+        </p>
+      </div>
+    </Slip>
+  );
+}
+
+/** What's owed, with the way to pay it; or plainly, nothing. */
+function Owed({ fines }: { fines: ReturnType<typeof useMyFineSummary> }) {
+  if (fines.isPending) return <SlipSkeleton />;
+  if (fines.isError) {
+    return (
+      <Slip label="Fines" delay={280}>
+        <p className="mt-3 text-sm text-muted">Your fines couldn’t load.</p>
+        <Button size="xs" variant="secondary" className="mt-3 self-start" onClick={() => void fines.refetch()}>
+          Try again
+        </Button>
+      </Slip>
+    );
+  }
+  const { pendingCount, totalPending, borrowingBlocked } = fines.data;
+  if (pendingCount === 0) {
+    return (
+      <Slip label="Fines" delay={280}>
+        <p className={cn("mt-2.5 flex items-center gap-2", calmFigure)}>
+          <CircleCheck className="size-[1.125rem] shrink-0 text-ok sm:size-6" aria-hidden="true" />
+          Nothing to pay
+        </p>
+        <p className="mt-1.5 text-sm leading-6 text-muted max-sm:hidden">No fines on your account.</p>
+        <TextLink href="/fines" className="mt-auto self-start pt-4">
+          See fines
+        </TextLink>
+      </Slip>
     );
   }
   return (
-    <Section {...heading}>
-      {/* Phones: a strip to swipe, so the covers stay large. */}
-      <ul className="scroll-strip -mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-x-6 sm:gap-y-10 sm:overflow-visible sm:px-0 lg:grid-cols-5">
+    <Slip label="Fines to pay" delay={280}>
+      <p className={cn("mt-2.5 text-danger", bigFigure)}>{formatMoney(totalPending)}</p>
+      <p className="mt-2 text-sm leading-5 text-ink-soft">
+        {plural(pendingCount, "fine")}
+        {borrowingBlocked ? ". Pay before you borrow or renew." : "."}
+      </p>
+      <div className="mt-auto pt-5">
+        <ButtonLink href="/fines" className="w-full sm:w-auto">
+          Pay {formatMoney(totalPending)}
+        </ButtonLink>
+      </div>
+    </Slip>
+  );
+}
+
+const SHOWN = 6;
+
+/** What's out: each cover large, its title, and the date it goes back, with Renew where it's allowed. */
+function OnLoanNow({ loans }: { loans: BookLoan[] }) {
+  const shown = loans.slice(0, SHOWN);
+  const books = useBooksById(shown.map((l) => l.bookId));
+  const fines = useMyFineSummary();
+  const blocked = fines.data?.borrowingBlocked ?? false;
+
+  return (
+    <Section id="on-loan-heading" title="On loan now" aside={<TextLink href="/loans">{loans.length > SHOWN ? `See all ${loans.length}` : "See loans"}</TextLink>}>
+      <ul className={cn("grid gap-x-12 gap-y-10 md:grid-cols-2", shown.length > 2 && "xl:grid-cols-3 xl:gap-x-10")}>
         {shown.map((loan, i) => {
           const book = books.get(loan.bookId);
+          const title = book?.title ?? `Book ${loan.bookId}`;
           return (
-            <li key={loan.id} className="w-[58vw] max-w-56 shrink-0 snap-start scroll-ml-4 sm:w-auto sm:max-w-none">
-              <Link href={`/books/${loan.bookId}`} className="group block focus-visible:outline-offset-4">
-                <div className="animate-cover-in" style={{ animationDelay: `${i * 90}ms` }}>
-                  <CoverSource bookId={loan.bookId}>
-                    <LoanCover book={book} interactive />
-                  </CoverSource>
-                </div>
-                <p className={cn("mt-3 text-[0.8125rem] font-medium", dueTone(loan))}>{dueLabel(loan.dueDate)}</p>
-                <p className="mt-0.5 text-[0.9375rem] font-semibold leading-snug text-ink line-clamp-2 wrap-break-word transition-colors group-hover:text-accent">
-                  {book?.title ?? " "}
-                </p>
-                {book && <p className="mt-0.5 truncate text-[0.8125rem] text-muted">{book.author}</p>}
+            <li key={loan.id} className="flex min-w-0 items-start gap-5 sm:gap-7">
+              <Link
+                href={`/books/${loan.bookId}`}
+                tabIndex={-1}
+                aria-hidden="true"
+                className="w-28 shrink-0 animate-cover-in sm:w-36 lg:w-40"
+                style={{ animationDelay: `${i * 90}ms` }}
+              >
+                <CoverSource bookId={loan.bookId}>
+                  <LoanCover book={book} interactive />
+                </CoverSource>
               </Link>
+              <div className="min-w-0 flex-1 pt-0.5">
+                <h3 className="font-heading text-lg font-semibold leading-snug tracking-[-0.01em] text-ink wrap-break-word sm:text-xl">
+                  <Link href={`/books/${loan.bookId}`} className="tap transition-colors hover:text-accent">
+                    {title}
+                  </Link>
+                </h3>
+                <p className="mt-0.5 text-sm text-muted wrap-break-word">{book?.author ?? " "}</p>
+                <div className="mt-4 border-t border-rule pt-3 sm:mt-5">
+                  <p className="text-[0.8125rem] text-muted">Due back</p>
+                  <p className={cn("font-heading text-[1.75rem] font-semibold leading-tight tracking-[-0.015em] tnum", loan.overdue ? "text-danger" : "text-ink")}>
+                    {dayMonth(loan.dueDate)}
+                  </p>
+                  <p className={cn("text-[0.8125rem] font-medium", dueTone(loan))}>{fromToday(loan.dueDate)}</p>
+                </div>
+                <div className="mt-4 text-[0.8125rem] leading-5">
+                  {loan.overdue ? (
+                    <p className="text-danger">Return it to the desk. The fine is {formatMoney(loan.estimatedFine)} so far.</p>
+                  ) : canRenew(loan) && !blocked ? (
+                    <RenewButton loan={loan} title={book?.title} />
+                  ) : canRenew(loan) ? (
+                    <p className="text-muted">Pay your fines to renew it.</p>
+                  ) : (
+                    <p className="text-muted">No renewals left</p>
+                  )}
+                </div>
+              </div>
             </li>
           );
         })}
@@ -264,69 +403,173 @@ function OnLoanNow({ loans }: { loans: BookLoan[] }) {
   );
 }
 
-/**
- * Two-up on phones shows the newest four; "See all" covers the rest. They're taken out of the flow and made
- * invisible rather than display: none, which would replay every cover's entrance whenever the width crosses over.
- */
-const RECENT_ON_PHONES = "max-[30rem]:[&>:nth-child(n+5)]:invisible max-[30rem]:[&>:nth-child(n+5)]:absolute max-[30rem]:[&>:nth-child(n+5)]:size-0 max-[30rem]:[&>:nth-child(n+5)]:overflow-hidden";
-
-function RecentlyAdded() {
+/** The newest books, as a row of large covers to scroll along; arrows for a mouse, a swipe on a phone. */
+function NewOnTheShelves() {
   const recent = useRecentBooks();
+  const strip = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  const loaded = recent.isSuccess && !recent.data.empty;
+
+  const measure = useCallback(() => {
+    const el = strip.current;
+    if (!el) return;
+    const start = el.scrollLeft <= 4;
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    // Called once as it starts observing, so the arrows are right from the first frame.
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [loaded, measure]);
+
+  const move = (dir: 1 | -1) => {
+    const el = strip.current;
+    if (!el) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: still ? "auto" : "smooth" });
+  };
+
+  const arrows = loaded && (
+    <div className="hidden items-center gap-1.5 md:flex">
+      <Button variant="secondary" size="icon" className="rounded-full" aria-label="Earlier books" disabled={edges.start} onClick={() => move(-1)}>
+        <ChevronLeft />
+      </Button>
+      <Button variant="secondary" size="icon" className="rounded-full" aria-label="More books" disabled={edges.end} onClick={() => move(1)}>
+        <ChevronRight />
+      </Button>
+    </div>
+  );
+  // The row runs out to the page's edges; the first and last covers keep to the column.
+  const row = "-mx-4 flex gap-4 px-4 sm:-mx-6 sm:gap-6 sm:px-6 lg:-mx-8 lg:px-8";
+  const item = "w-[42vw] max-w-52 shrink-0 snap-start sm:w-48 sm:max-w-none lg:w-52 xl:w-56";
 
   return (
-    <Section id="recent-heading" title="Recently added" aside={<TextLink href="/books?sort=createdAt,desc">See all</TextLink>}>
+    <Section
+      id="new-heading"
+      title="New on the shelves"
+      aside={
+        <div className="flex items-center gap-5">
+          {arrows}
+          <TextLink href="/books?sort=createdAt,desc">See all</TextLink>
+        </div>
+      }
+    >
       {recent.isPending ? (
-        <BookGridSkeleton count={10} className={RECENT_ON_PHONES} />
+        <div className={cn(row, "overflow-hidden pb-4 pt-1")} aria-hidden="true">
+          {Array.from({ length: 7 }, (_, i) => (
+            <div key={i} className={item}>
+              <div className="skeleton aspect-[2/3] w-full rounded-[2px_4px_4px_2px]" />
+              <div className="skeleton mt-3 h-3.5 w-4/5 rounded" />
+              <div className="skeleton mt-2 h-3 w-1/2 rounded" />
+            </div>
+          ))}
+        </div>
       ) : recent.isError ? (
-        <p className="text-sm text-danger">{errorMessage(recent.error)}</p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-sm text-danger">{errorMessage(recent.error)}</p>
+          <Button size="xs" variant="secondary" onClick={() => void recent.refetch()}>
+            Try again
+          </Button>
+        </div>
       ) : recent.data.empty ? (
         <EmptyState title="The shelves are empty" description="No books have been added yet." />
       ) : (
-        <BookGrid className={RECENT_ON_PHONES}>
+        <div
+          ref={strip}
+          onScroll={measure}
+          role="group"
+          aria-label="Newest books"
+          className={cn(row, "scroll-strip snap-x snap-mandatory scroll-px-4 overflow-x-auto pb-4 pt-1 sm:scroll-px-6 lg:scroll-px-8")}
+        >
           {recent.data.content.map((b, i) => (
-            <BookCard key={b.id} book={b} index={i} />
+            <div key={b.id} className={item}>
+              <BookCard book={b} index={i} />
+            </div>
           ))}
-        </BookGrid>
+        </div>
       )}
     </Section>
   );
 }
 
-function TopGenres() {
+/** One genre as a book lying in a pile: its own cloth, foil rules at both ends, its name along the spine. */
+function GenreVolume({ genre, index }: { genre: GenreResponse; index: number }) {
+  const seed = `genre:${genre.code || genre.name}`;
+  const b = bindingFor(seed);
+  const h = hashString(seed);
+  // A loose pile: each volume a little shorter or longer, nudged one way or the other.
+  const inset = 6 + (h % 7) * 5;
+  const right = (h >> 3) % 2 === 0;
+  const count = genre.subGenres.length;
+  return (
+    <li className="animate-rise [animation-duration:550ms]" style={{ animationDelay: `${index * 55}ms`, marginLeft: right ? 0 : inset, marginRight: right ? inset : 0 }}>
+      <Link
+        href={`/books?genreId=${genre.id}`}
+        className="group relative flex min-h-12 items-center justify-between gap-4 overflow-hidden rounded-[3px] px-5 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.14),inset_0_-2px_0_rgb(0_0_0/0.18),0_1px_2px_rgb(0_0_0/0.18)] transition-transform duration-300 ease-settle hover:translate-x-[3px] focus-visible:translate-x-[3px] focus-visible:outline-offset-2"
+        style={{
+          backgroundColor: b.cloth,
+          color: b.ink,
+          backgroundImage: "repeating-linear-gradient(45deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px), repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.05) 0 1px, transparent 1px 3px)",
+        }}
+      >
+        <span aria-hidden="true" className="absolute inset-y-2 left-2 w-px opacity-80" style={{ background: b.foil }} />
+        <span aria-hidden="true" className="absolute inset-y-2 right-2 w-px opacity-80" style={{ background: b.foil }} />
+        <span className="min-w-0 truncate font-heading text-[1.0625rem] font-semibold tracking-[-0.005em]">{genre.name}</span>
+        {count > 0 && <span className="shrink-0 text-xs font-medium opacity-80 tnum">{plural(count, "sub-genre")}</span>}
+      </Link>
+    </li>
+  );
+}
+
+/** Genres as books in a pile (two piles from sm), resting on a ledge. */
+const LEDGE =
+  "mt-0.5 h-2.5 rounded-[2px] bg-[color-mix(in_oklab,var(--ink)_13%,var(--surface))] shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_12px_16px_-10px_rgb(21_32_27/0.5)] dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_12px_16px_-10px_rgb(0_0_0/0.9)]";
+
+function GenrePile() {
   const top = useTopGenres();
+  const genres = top.data?.content ?? [];
+  const half = Math.ceil(genres.length / 2);
+  const piles = [genres.slice(0, half), genres.slice(half)].filter((p) => p.length > 0);
 
   return (
     <Section id="genres-heading" title="Browse by genre" aside={<TextLink href="/genres">All genres</TextLink>}>
       {top.isPending ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="skeleton h-20 rounded-lg" />
+        <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2" aria-hidden="true">
+          {[0, 1].map((p) => (
+            <div key={p} className="space-y-1">
+              {Array.from({ length: 4 }, (_, i) => (
+                <div key={i} className="skeleton h-12 rounded-[3px]" />
+              ))}
+            </div>
           ))}
         </div>
       ) : top.isError ? (
-        <p className="text-sm text-danger">{errorMessage(top.error)}</p>
-      ) : top.data.empty ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p className="text-sm text-danger">{errorMessage(top.error)}</p>
+          <Button size="xs" variant="secondary" onClick={() => void top.refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : genres.length === 0 ? (
         <p className="text-sm text-muted">No genres yet.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {top.data.content.map((g) => (
-            <li key={g.id}>
-              <Link
-                href={`/books?genreId=${g.id}`}
-                className="group flex h-full min-h-20 flex-col justify-between gap-2 rounded-lg border border-rule bg-surface p-4 shadow-card transition-[border-color,translate] duration-300 ease-expo hover:-translate-y-0.5 hover:border-rule-strong"
-              >
-                <span className="font-medium leading-snug text-ink wrap-break-word transition-colors group-hover:text-accent">{g.name}</span>
-                <span className="flex items-center justify-between gap-2 text-[0.8125rem] text-muted">
-                  <span>{g.subGenres.length > 0 && plural(g.subGenres.length, "sub-genre")}</span>
-                  <ArrowRight
-                    className="size-3.5 shrink-0 -translate-x-1 opacity-0 transition-[opacity,translate] duration-300 ease-expo group-hover:translate-x-0 group-hover:opacity-100"
-                    aria-hidden="true"
-                  />
-                </span>
-              </Link>
-            </li>
+        <div className="grid items-end gap-x-10 gap-y-8 sm:grid-cols-2">
+          {piles.map((pile, p) => (
+            <div key={p}>
+              <ul className="flex flex-col gap-1">
+                {pile.map((g, i) => (
+                  <GenreVolume key={g.id} genre={g} index={p * half + i} />
+                ))}
+              </ul>
+              <div aria-hidden="true" className={LEDGE} />
+            </div>
           ))}
-        </ul>
+        </div>
       )}
     </Section>
   );

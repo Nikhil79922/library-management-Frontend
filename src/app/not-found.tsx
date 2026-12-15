@@ -1,23 +1,19 @@
-import { Logo } from "@/components/brand";
+import { ReadingRoom } from "@/components/landing/reading-room";
 import { ButtonLink } from "@/components/ui/button";
-import { BookSpine } from "@/components/book/book-spine";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-dvh flex-col px-5 py-5 sm:px-10">
-      <Logo className="self-start" />
-      <main className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-        <div className="mb-8 flex items-end gap-1" aria-hidden="true">
-          <BookSpine title="Misfiled" height={120} width={30} seed="nf-1" />
-          <BookSpine title="Not here" height={136} width={36} seed="nf-2" className="ml-3 origin-bottom-left rotate-[9deg]" />
-        </div>
-        <p className="text-sm font-semibold text-accent">Error 404</p>
-        <h1 className="mt-2 max-w-[22ch] text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">This page isn&rsquo;t on the shelf</h1>
-        <p className="mt-3 max-w-md text-[0.9375rem] leading-6 text-muted">The link may be mistyped, or the page has moved.</p>
-        <ButtonLink href="/" className="mt-8">
-          Go to the front desk
-        </ButtonLink>
-      </main>
-    </div>
+    <ReadingRoom>
+      <p className="text-sm font-medium text-ink-soft tnum">Error 404</p>
+      <h1 className="mt-3 max-w-[16ch] font-heading text-[clamp(2.5rem,9vw,5.5rem)] font-medium leading-[1.04] tracking-[-0.025em] text-balance text-ink">
+        This page isn&rsquo;t on the shelf
+      </h1>
+      <p className="mt-5 max-w-[44ch] text-[1.0625rem] leading-7 text-ink-soft sm:text-lg sm:leading-8">
+        The link may be mistyped, or the page has moved. Check the address, or start again from the home page.
+      </p>
+      <ButtonLink href="/" size="lg" className="mt-8 w-fit sm:h-12 sm:px-7 sm:text-base">
+        Go to the home page
+      </ButtonLink>
+    </ReadingRoom>
   );
 }
